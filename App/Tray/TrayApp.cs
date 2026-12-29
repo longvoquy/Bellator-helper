@@ -598,7 +598,7 @@ public sealed class TrayApp : ApplicationContext
                     _settings.FanLimitEnabled = request.Enabled;
                     if (request.Enabled)
                     {
-                        // Keep the chosen values only when the cap is on, so "Reset to auto" does not overwrite them.
+                        // Keep the chosen values only when the cap is on, so "Turn off limit" does not overwrite them.
                         _settings.FanCpuGpuLimits[key] = cpu;
                         _settings.FanSysLimits[key] = sys;
                     }
@@ -616,7 +616,7 @@ public sealed class TrayApp : ApplicationContext
                 }
 
                 var message = !ok ? "Could not change the fan limit."
-                    : request.Enabled ? "Fan limit applied." : "Fans are back to auto.";
+                    : request.Enabled ? "Fan limit applied." : "Limit off. Fans are automatic.";
                 _fanForm?.ShowApplyResult(message, ok);
 
                 // Closed before the command finished: a failure must still be seen.

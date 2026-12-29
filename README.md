@@ -47,7 +47,7 @@ The files are not code-signed, so Windows SmartScreen may show a warning the fir
 
 **Update:** run the new `BHelper-Setup.exe` over the old version. Your settings are kept.
 
-**Uninstall:** choose **Reset to auto** in the fan window if you use a fan limit, then remove Bellator Helper in **Settings > Apps**.
+**Uninstall:** choose **Turn off limit** in the fan window if you use a fan limit, then remove Bellator Helper in **Settings > Apps**.
 
 ## Usage
 

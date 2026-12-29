@@ -21,7 +21,7 @@ internal sealed class FanForm : Form
     private readonly Label _note = new() { ForeColor = TrayTheme.TextMuted };
     private readonly Label _status = new() { ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleLeft };
     private readonly ActionButton _applyButton = new() { Text = "Apply" };
-    private readonly ActionButton _autoButton = new() { Text = "Reset to auto" };
+    private readonly ActionButton _autoButton = new() { Text = "Turn off limit" };
 
     private PowerModeKind _mode = PowerModeKind.Balanced;
     private bool _binding;
@@ -188,8 +188,6 @@ internal sealed class FanForm : Form
         var sysRange = FanControl.GetRange(mode, FanKind.Sys);
         _cpuGpu.Slider.SetRange(cpuRange.Min, cpuRange.Max, cpuGpuValue);
         _sys.Slider.SetRange(sysRange.Min, sysRange.Max, sysValue);
-        _cpuGpu.RefreshValueText(mode, FanKind.CpuGpu);
-        _sys.RefreshValueText(mode, FanKind.Sys);
 
         _limitCheck.Checked = enabled;
         UpdateEnabledState();
@@ -215,6 +213,8 @@ internal sealed class FanForm : Form
     {
         _cpuGpu.Slider.Enabled = _limitCheck.Checked;
         _sys.Slider.Enabled = _limitCheck.Checked;
+        _cpuGpu.RefreshValueText(_mode, FanKind.CpuGpu);
+        _sys.RefreshValueText(_mode, FanKind.Sys);
     }
 
     // One fan: title with the chosen cap, a slider, then the allowed range and the live RPM.
@@ -261,7 +261,8 @@ internal sealed class FanForm : Form
 
         public void RefreshValueText(PowerModeKind mode, FanKind fan)
         {
-            _value.Text = $"Max {FanControl.ToRpm(Slider.Value)} RPM";
+            // With the limit off the slider only remembers the last choice, so no cap is shown.
+            _value.Text = Slider.Enabled ? $"Max {FanControl.ToRpm(Slider.Value)} RPM" : "Auto";
 
             var range = FanControl.GetRange(mode, fan);
             _rangeMin.Text = $"{FanControl.ToRpm(range.Min)}";

@@ -80,16 +80,19 @@
 - [x] Compared with MSI Afterburner over 348 seconds of gaming on an Intel N176B: mean 71.6 °C vs 71.8 °C, GPU 61.7 °C vs 61.3 °C. Measured with a Debug build; idle readings and the extra CPU or battery cost of sampling every second were not measured
 - [x] Debug builds only: `DEV` label, a pin button that keeps the dashboard on top, the latest single CPU reading, and "Run at startup" locked. `dev.cmd` switches between the installed app and the Debug build
 - [x] Debug builds only: fan speeds, fan caps and temperatures are logged to `%APPDATA%\BHelper\logs\fans_<start time>.csv`, to check the fan limit (section E1) on the machine
+- [x] Fan window: the button is now **Turn off limit** (it was "Reset to auto"), and each slider reads `Auto` while the limit is off
 
-## E1. Fan control: groundwork (coded, clean build, **not tested on the machine**)
+## E1. Fan control (coded, **tested on an Intel N176B in Silent mode**)
 
 - [x] `FanControl` (Power) + `BellatorWmiClient`: WMI methods 20 `MaxFanSpeedSwitch` `[fan type, on/off]` and 21 `MaxFanSpeed` `[fan type, value]`. The value is an RPM cap in hundreds (24 = 2400 RPM); 0 = CPU/GPU fan, 1 = system fan
 - [x] The value range per mode comes from the vendor table (Intel/AMD): Silent = Work, Balanced = Playing, Beast = Fastest, Battle = Fullspeed. Values are always clamped to this range
 - [x] Off by default (the firmware decides): the app sends no fan command until the user turns on "Limit max fan speed"
 - [x] Saved per mode in `settings.json` (`FanLimitEnabled`, `FanCpuGpuLimits`, `FanSysLimits`), applied again on startup and on mode change (as the vendor app does)
 - [x] The default cap is the top of the range (least restrictive, same as the vendor app shows). The allowed range is shown under the ends of the slider, the "Running: N RPM" line is the real fan speed, and a note explains that the cap only matters when the fan wants to run faster
-- [x] UI: a "Fan" row in the dashboard (`Auto >` / `Limited >`) opens the separate `FanForm` window with 2 dark sliders (`DarkSlider`), live RPM, and the Apply and Reset to auto buttons
-- [ ] To test on the machine: does the command really change the RPM, does the fan respond to a low cap, does the firmware reset the cap on mode change
+- [x] UI: a "Fan" row in the dashboard (`Auto >` / `Limited >`) opens the separate `FanForm` window with 2 dark sliders (`DarkSlider`), live RPM, and the Apply and Turn off limit buttons
+- [x] Silent mode: caps of 2200/3600 and 1900/2700 RPM (CPU-GPU/system) held the fans at about 2170-2220/3620 and 1900/2720 RPM within about 10 seconds; turning the limit off released them
+- [x] Battle mode: the lowest cap (4000/7500 RPM) is above what the fans reached on their own in that test (about 2800/6000 RPM), so it changed nothing
+- [ ] Not tested: caps in Balanced and Beast, AMD models, whether the firmware resets the cap on mode change (the app applies it again, so this did not show)
 - [ ] Missing: reading the cap back from the firmware (the vendor has no Get command for these two methods)
 
 ## E. Possible next steps (the vendor source already has the methods)

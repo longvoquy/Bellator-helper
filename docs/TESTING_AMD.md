@@ -67,7 +67,7 @@ A message shows where `hardware_dump.txt` was saved. It lists your sensors, CPU,
 
 ## 4. Go back
 
-1. If you turned on the fan limit, open **Fan** and choose **Reset to auto** first.
+1. If you turned on the fan limit, open **Fan** and choose **Turn off limit** first.
 2. Remove **Bellator Helper** in **Settings > Apps**.
 3. Open your control center and select the mode you want.
 
