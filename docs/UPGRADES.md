@@ -58,6 +58,15 @@
 - [x] Góc cửa sổ do DWM vẽ trên Windows 11; Windows 10 dùng `Region`
 - [ ] Cần xem trên máy: đổi mode, đổi phím tắt, kéo cửa sổ, chuyển giữa hai màn hình khác DPI, Windows 10
 
+## D4. .NET 10 và trình cài (v1.3.0)
+
+- [x] Target `net10.0-windows`, bản phát hành không kèm runtime (cần .NET 10 Desktop Runtime)
+- [x] Trình cài Inno Setup (`installer/`): cài vào Program Files, tải runtime nếu thiếu, trỏ lại tác vụ Run at startup, gỡ được trong Settings > Apps
+- [x] Menu tray chỉ còn 4 mode, Open dashboard, Check for updates, Exit
+- [x] Menu tray lấy focus trước khi mở, bấm ra ngoài hoặc Esc thì đóng
+- [x] Đã thử trên máy: cài khi chưa có .NET 10 (tự tải và cài runtime), gỡ cài đặt
+- [ ] Chưa xem trên máy: hai màn "Downloading" / "Installing" runtime sau khi tách
+
 ## E1. Điều khiển quạt: phần nền (đã code, build sạch, **chưa test trên máy**)
 
 - [x] `FanControl` (Power) + `BellatorWmiClient`: method WMI 20 `MaxFanSpeedSwitch` `[loại quạt, bật/tắt]` và 21 `MaxFanSpeed` `[loại quạt, giá trị]`. Giá trị là trần RPM tính theo trăm vòng/phút (24 = 2400 RPM), 0 = quạt CPU/GPU, 1 = quạt hệ thống

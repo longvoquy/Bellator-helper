@@ -33,7 +33,7 @@
   - [x] Đã thử: ring buffer + panel sparkline. Bỏ vì trùng thông tin với số hiện trên dashboard, hai đường gần như chồng nhau
 - [x] **7. Thông tin pin** (đã code)
   - [x] `BatteryMonitor`: phần trăm và nguồn qua `Win32_Battery`; sức khỏe và chu kỳ qua IOCTL driver pin (`BatteryInfoReader`)
-  - [x] Hiển thị trong menu tray và hàng "Battery" trong `SettingsForm`
+  - [x] Hiển thị ở hàng "Battery" trong `SettingsForm` (bỏ khỏi menu tray từ v1.3.0)
 - [x] **9. Ghi log power ra file** (đã code)
   - [x] `PowerDebugLog` ghi `logs/power_debug.txt` trong `%APPDATA%\BHelper`
   - [x] Mặc định tắt, bật bằng `EnablePowerDebugLog` trong `settings.json`

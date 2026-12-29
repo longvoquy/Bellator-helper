@@ -47,14 +47,6 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
         graphics.FillPath(brush, path);
     }
 
-    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-    {
-        // Disabled items are the read-only info lines (temperatures, battery): keep them readable.
-        // Drawn here because the base class ignores TextColor for disabled items.
-        var color = e.Item.Enabled ? TrayTheme.Text : TrayTheme.TextMuted;
-        TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, color, e.TextFormat);
-    }
-
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
     {
         var graphics = e.Graphics;

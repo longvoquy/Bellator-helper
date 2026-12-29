@@ -19,4 +19,4 @@ if errorlevel 1 (
     exit /b 1
 )
 
-start "" "%~dp0bin\Debug\net8.0-windows\BHelper.exe"
+start "" "%~dp0bin\Debug\net10.0-windows\BHelper.exe"

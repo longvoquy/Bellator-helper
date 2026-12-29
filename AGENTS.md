@@ -6,7 +6,7 @@
 
 ## Mục tiêu dự án
 
-Ứng dụng **system tray** nhẹ (WinForms, .NET 8) thay Bellator Control Center trên laptop **Bellator / Lecoo Fighter N176B** (và tương tự). Hiển thị: **Bellator Helper** / **B-helper**. Chỉ Windows 10/11.
+Ứng dụng **system tray** nhẹ (WinForms, .NET 10) thay Bellator Control Center trên laptop **Bellator / Lecoo Fighter N176B** (và tương tự). Hiển thị: **Bellator Helper** / **B-helper**. Chỉ Windows 10/11.
 
 ## Tài liệu bắt buộc
 

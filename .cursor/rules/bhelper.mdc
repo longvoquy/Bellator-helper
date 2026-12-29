@@ -9,7 +9,7 @@ alwaysApply: true
 
 ## Dự án
 
-System tray WinForms (.NET 8, Windows only) cho Bellator N176B. Entry: `Program.cs` → `TrayApp` (mutex single-instance; `--debug` → `HardwareDebugger`).
+System tray WinForms (.NET 10, Windows only) cho Bellator N176B. Entry: `Program.cs` → `TrayApp` (mutex single-instance; `--debug` → `HardwareDebugger`).
 
 ## Layer (đặt code đúng chỗ)
 

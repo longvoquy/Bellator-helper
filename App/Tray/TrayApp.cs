@@ -12,7 +12,7 @@ public sealed class TrayApp : ApplicationContext
     private readonly GlobalHotkeyWindow _hotkeyWindow;
     private SettingsForm? _settingsForm;
     private FanForm? _fanForm;
-    private readonly ContextMenuStrip _contextMenu;
+    private readonly TrayContextMenu _contextMenu;
     private readonly Settings _settings;
     private readonly CpuMonitor _cpuMonitor;
     private readonly GpuMonitor _gpuMonitor;
@@ -20,9 +20,6 @@ public sealed class TrayApp : ApplicationContext
     private readonly RamMonitor _ramMonitor;
     private readonly BatteryMonitor _batteryMonitor;
     private readonly HidEventListener _hidEventListener;
-    private ToolStripMenuItem _cpuMenuItem = null!;
-    private ToolStripMenuItem _gpuMenuItem = null!;
-    private ToolStripMenuItem _batteryMenuItem = null!;
     private readonly List<ToolStripMenuItem> _powerModeItems = [];
     private readonly SynchronizationContext _syncContext;
     private Icon? _currentTrayIcon;
@@ -178,7 +175,7 @@ public sealed class TrayApp : ApplicationContext
         });
     }
 
-    private ContextMenuStrip BuildContextMenu()
+    private TrayContextMenu BuildContextMenu()
     {
         var menu = new TrayContextMenu
         {
@@ -190,18 +187,6 @@ public sealed class TrayApp : ApplicationContext
             ForeColor = TrayTheme.Text,
             Padding = new Padding(0, 4, 0, 4)
         };
-
-        _cpuMenuItem = CreateInfoItem("CPU Temp: --");
-        _gpuMenuItem = CreateInfoItem("GPU Temp: --");
-        _batteryMenuItem = CreateInfoItem("Battery: --");
-
-        menu.Items.Add(_cpuMenuItem);
-        menu.Items.Add(_gpuMenuItem);
-        menu.Items.Add(_batteryMenuItem);
-        menu.Items.Add(new ToolStripSeparator());
-
-        var modeTitle = CreateInfoItem("Mode");
-        menu.Items.Add(modeTitle);
 
         foreach (var profile in PerformanceProfile.All)
         {
@@ -217,15 +202,13 @@ public sealed class TrayApp : ApplicationContext
 
         menu.Items.Add(new ToolStripSeparator());
 
+        var openItem = new ToolStripMenuItem("Open dashboard");
+        openItem.Click += (_, _) => ShowSettings();
+        menu.Items.Add(openItem);
+
         var updateItem = new ToolStripMenuItem("Check for updates");
         updateItem.Click += OnCheckUpdatesClick;
         menu.Items.Add(updateItem);
-
-        menu.Items.Add(new ToolStripSeparator());
-
-        var openItem = new ToolStripMenuItem("Open Dashboard");
-        openItem.Click += (_, _) => ShowSettings();
-        menu.Items.Add(openItem);
 
         menu.Items.Add(new ToolStripSeparator());
 
@@ -467,10 +450,6 @@ public sealed class TrayApp : ApplicationContext
 
         var snapshot = CreateSnapshot();
 
-        _cpuMenuItem.Text = $"CPU Temp: {FormatCpuTemp(snapshot.CpuTemp)}";
-        _gpuMenuItem.Text = $"GPU Temp: {FormatTemp(snapshot.GpuTemp)}";
-        _batteryMenuItem.Text = FormatBattery(snapshot);
-
         _notifyIcon.Text = TruncateTooltip(
             $"CPU {FormatCpuTemp(snapshot.CpuTemp)} | GPU {FormatTemp(snapshot.GpuTemp)}");
 
@@ -674,7 +653,7 @@ public sealed class TrayApp : ApplicationContext
         if (e.Button == MouseButtons.Left)
             ToggleSettings();
         else if (e.Button == MouseButtons.Right)
-            _contextMenu.Show(Cursor.Position);
+            _contextMenu.ShowAtCursor();
     }
 
     // Clicking the tray icon opens the dashboard, and clicking it again closes it.
@@ -700,18 +679,6 @@ public sealed class TrayApp : ApplicationContext
 
         _lastTrayHoverRefreshMs = now;
         PostRefreshTray();
-    }
-
-    private static ToolStripMenuItem CreateInfoItem(string text) =>
-        new(text) { Enabled = false };
-
-    private static string FormatBattery(HardwareSnapshot snapshot)
-    {
-        if (!snapshot.HasBattery)
-            return "Battery: none";
-
-        var health = snapshot.BatteryHealthPercent > 0 ? $"{snapshot.BatteryHealthPercent}%" : "--";
-        return $"Battery: {snapshot.BatteryPercent}% ({snapshot.BatteryStateText}) | Health {health} | {snapshot.BatteryCycles} cycles";
     }
 
     private static string FormatTemp(float celsius) =>

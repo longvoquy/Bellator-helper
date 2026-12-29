@@ -5,7 +5,7 @@
   "description": "Windows tray app for Bellator laptops — hardware monitoring and power profiles",
   "platform": {
     "os": ["windows10", "windows11"],
-    "framework": "net8.0-windows",
+    "framework": "net10.0-windows",
     "ui": "winforms",
     "arch": "x64"
   },
@@ -102,12 +102,13 @@
     { "path": "App/Utils/AdminHelper.cs", "type": "helper", "status": "active" },
     { "path": "App/Utils/HardwareDebugger.cs", "type": "debug", "status": "active" },
     { "path": "Resources/tray_icon.ico", "type": "asset", "status": "active" },
-    { "path": "app.manifest", "type": "manifest", "status": "active", "elevation": "requireAdministrator" }
+    { "path": "app.manifest", "type": "manifest", "status": "active", "elevation": "requireAdministrator" },
+    { "path": "installer/BHelper.iss", "type": "installer", "status": "active", "tool": "Inno Setup 6" },
+    { "path": "installer/build-installer.cmd", "type": "script", "status": "active", "output": "bin/Installer/" }
   ],
   "packages": [
     "LibreHardwareMonitorLib",
-    "Microsoft.Win32.Registry",
-    "System.Diagnostics.PerformanceCounter"
+    "System.Management"
   ],
   "rulesForAgents": [
     "Read AGENTS.md before editing",

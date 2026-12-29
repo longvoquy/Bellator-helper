@@ -3,7 +3,7 @@
 > Tài liệu này mô tả **cấu trúc hiện tại** và **quy tắc mở rộng** để mọi platform/agent (Cursor, Claude Code, Copilot, v.v.) chỉnh sửa nhất quán, tránh code lan man và trùng lặp.
 
 **Phiên bản cấu trúc:** 2026-06-01  
-**Target:** .NET 8 WinForms, `net8.0-windows`, Windows 10/11 x64
+**Target:** .NET 10 WinForms, `net10.0-windows`, Windows 10/11 x64
 
 ---
 
@@ -22,7 +22,8 @@
 
 | Thành phần | Chi tiết |
 |------------|----------|
-| Runtime | .NET 8, Windows Forms |
+| Runtime | .NET 10, Windows Forms (framework-dependent: máy người dùng cần .NET 10 Desktop Runtime) |
+| Đóng gói | `installer/` (Inno Setup 6): bản cài và bản portable |
 | Sensors | `LibreHardwareMonitorLib` 0.9.6 — singleton qua `HardwareMonitorHost` |
 | CPU usage | `System.Diagnostics.PerformanceCounter` |
 | WMI | `System.Management` (trong `WmiHelper`, monitors) |
@@ -44,6 +45,7 @@ BHelper/
 ├── BHelper.csproj
 ├── BHelper.sln
 ├── app.manifest              ← UAC administrator
+├── installer/                ← BHelper.iss + build-installer.cmd (ra bin/Installer/)
 ├── Plan for BHelper.md   ← Lịch sử plan gốc (tham khảo, có thể lệch code thực tế)
 ├── docs/
 │   ├── PROJECT_SPEC.md       ← File này
@@ -94,7 +96,8 @@ BHelper/
 
 - **Không** gán `ContextMenuStrip` trực tiếp lên `NotifyIcon` (chặn left-click).
 - Left-click / double-click → mở `SettingsForm`.
-- Right-click → `ContextMenuStrip.Show` thủ công tại `Cursor.Position`.
+- Right-click → `TrayContextMenu.ShowAtCursor()`: lấy focus trước khi `Show`, nếu không bấm ra ngoài / Esc không đóng menu.
+- Menu chỉ có: 4 mode, Open dashboard, Check for updates, Exit. Nhiệt độ xem ở tooltip và dashboard, pin ở dashboard.
 
 ---
 
@@ -280,7 +283,7 @@ Trước khi tạo file mới, trả lời:
 |------|----------|
 | `dotnet build` | Build (user thực hiện) |
 | `dotnet run -- --debug` | Dump hardware → `bin/.../logs/hardware_dump.txt` |
-| `dotnet publish -c Release -r win-x64 --self-contained false` | Publish folder |
+| `installer\build-installer.cmd` | Publish bản framework-dependent và build trình cài vào `bin/Installer/` |
 
 ---
 
