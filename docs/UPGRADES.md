@@ -48,7 +48,7 @@
 - [x] Tooltip hàng Battery vẽ tối, rộng tối đa khoảng 240px
 - [x] Menu tray là tool window (`TrayContextMenu`) để không có nút Bellator trên taskbar khi mở menu. **Chưa kiểm chứng**: cần đo lại cửa sổ sau khi build
 
-## D3. Giao diện kiểu Windows 11 (đã code, build sạch, **chưa chạy thử trong app thật**)
+## D3. Giao diện kiểu Windows 11 (phát hành ở v1.2.0, build sạch, **mới thử một phần trên máy**)
 
 - [x] Nền xám than, card bo góc, chữ phụ màu xám, màu nhấn theo mode (Silent tím, Balanced trắng, Beast vàng, Battle đỏ)
 - [x] Dashboard: card CPU và GPU (nhiệt độ đổi màu theo mức nóng), RAM và Battery có thanh phần trăm, card cài đặt gồm Fan, Mode key, Run at startup
