@@ -1,6 +1,6 @@
 # Cached Repository Rules
 
-Last refreshed: 2026-06-08
+Last refreshed: 2026-12-29
 
 Source rule files:
 - `AGENTS.md`
@@ -8,9 +8,9 @@ Source rule files:
 - `.cursor/rules/bhelper-hardware.mdc`
 
 Summary:
-- Project is BHelper / Bellator Helper, a lightweight Windows 10/11 system tray app using WinForms and .NET 8 for Bellator / Lecoo Fighter N176B and similar laptops.
+- Project is BHelper / Bellator Helper, a lightweight Windows 10/11 system tray app using WinForms and .NET 10 for Bellator / Lecoo Fighter N176B and similar laptops.
 - Read `AGENTS.md`, `docs/PROJECT_SPEC.md`, `docs/structure.json`, and `README.md` for project conventions when needed.
-- Do not run `dotnet build`, compile, or publish unless the user explicitly asks.
+- `dotnet build` is allowed for checking code; if `BHelper.exe` is running, try to stop it first and ask the user when access is denied. Commit, push, PR and release only when the user asks; release steps are in `AGENTS.md`.
 - Do not add packages, UI frameworks, dependency injection, or logging frameworks unless explicitly requested.
 - Keep changes scoped to the relevant layer and avoid unrelated refactors.
 - Hardware code belongs in `App/Hardware/`; new monitors inherit `PollingMonitorBase`, expose properties plus `Updated`, and use `HardwareMonitorHost` plus `SensorReader` / `WmiHelper`.

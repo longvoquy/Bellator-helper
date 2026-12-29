@@ -24,8 +24,8 @@ System tray WinForms (.NET 10, Windows only) cho Bellator N176B. Entry: `Program
 
 - **Một `Computer`:** chỉ `HardwareMonitorHost`; đọc sensor qua `SensorReader`.
 - **Monitor mới:** `PollingMonitorBase` trong `App/Hardware/`, event `Updated`.
-- **Power:** logic trong `PowerMode.cs`; menu gọi `PowerMode.SetMode` — hiện **stub**.
-- **RAM/Fan:** `RamMonitor`/`FanMonitor` đã có — wire `TrayApp` + `HardwareSnapshot`, không tạo class trùng.
+- **Power:** logic trong `PowerMode.cs`; menu gọi `PowerMode.SetMode` (gọi WMI Bellator).
+- **RAM/Fan:** `RamMonitor`/`FanMonitor` đã gắn vào `TrayApp` và `SettingsForm`; thêm metric thì mở rộng `HardwareSnapshot`, không tạo class trùng.
 - **Dashboard:** dùng `SettingsForm` — không tạo `PopupForm`.
 - **UI thread:** cập nhật control qua `SynchronizationContext.Post` (như `TrayApp`).
 - **NotifyIcon Win11:** không gán `ContextMenuStrip` lên icon; right-click `Show` thủ công.
@@ -33,11 +33,11 @@ System tray WinForms (.NET 10, Windows only) cho Bellator N176B. Entry: `Program
 ## Không làm
 
 - Thêm package/framework mới (trừ khi user yêu cầu).
-- `dotnet build` / compile — user tự build.
+- Commit, push, tạo PR hoặc release khi user chưa yêu cầu (`dotnet build` để kiểm tra thì được, xem AGENTS.md).
 - Copy code ASUS/G-Helper.
 - Refactor file không liên quan task.
 - Emoji trong `Console.WriteLine`.
 
 ## Trạng thái nhanh
 
-CPU/GPU + tray + `SettingsForm`: done. `PowerMode.SetMode`: stub. `RamMonitor`/`FanMonitor`: chưa gắn UI.
+CPU/GPU + tray + `SettingsForm`: done. `PowerMode.SetMode`: WMI Bellator. `RamMonitor`/`FanMonitor`: đã gắn UI. Quy trình phát hành: AGENTS.md.

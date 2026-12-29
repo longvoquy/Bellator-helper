@@ -47,6 +47,25 @@ Có sẵn bộ skill (using-superpowers, brainstorming, writing-plans, systemati
 - `using-git-worktrees` / `finishing-a-development-branch`: chỉ dùng khi user yêu cầu. Không tự commit, push hay tạo PR.
 - Lưu ý khi sửa code: UI thread không gọi WMI, `schtasks` hay `Computer.Open()` trực tiếp (xem lịch sử tối ưu tốc độ mở tray).
 
+## Phát hành bản mới
+
+Chỉ làm khi user yêu cầu (kể cả commit, push, tạo release).
+
+1. Tăng `Version` trong `BHelper.csproj`. `UpdateChecker` so tag release mới nhất với version của exe, nên tag phải là `v<Version>`.
+2. Cập nhật `docs/UPGRADES.md`, và `README.md` nếu tính năng hoặc cách cài thay đổi.
+3. Commit rồi chạy `installer\build-installer.cmd` (cần Inno Setup 6). Kết quả trong `bin\Installer\`: `BHelper-Setup.exe` và `BHelper.exe` (portable).
+4. Tạo release kèm **cả hai** file, giữ nguyên tên. Sau đó đối chiếu SHA-256 trên GitHub với file local.
+
+Những chỗ dễ làm hỏng:
+
+- Bản phát hành **không** kèm .NET runtime, nhờ vậy chỉ vài MB. Đừng chuyển sang self-contained (khoảng 158 MB).
+- Giữ `IncludeNativeLibrariesForSelfExtract=true` khi publish, thiếu nó thì các DLL native nằm ngoài exe và trình cài không đóng gói chúng.
+- Icon và ảnh phải nhúng vào exe, không đọc từ file bên cạnh (v1.2.0 từng mất icon vì lỗi này).
+- Không đổi `AppId` trong `installer/BHelper.iss`, đổi là Windows coi như một app khác.
+- Tác vụ `BHelper` (Run at startup) lưu đường dẫn exe: trình cài trỏ lại tác vụ có sẵn, trình gỡ xóa nó.
+- Khi nâng lên .NET bản lớn mới, sửa cùng lúc: `TargetFramework`, `build.cmd`, link tải và chỗ kiểm tra runtime trong `installer/BHelper.iss`, README.
+- Menu tray phải mở qua `TrayContextMenu.ShowAtCursor()`: nó gọi `SetForegroundWindow` trước, nếu không thì bấm ra ngoài menu không đóng.
+
 ## Entry point
 
 - `Program.cs` — single instance (`Mutex`), `--debug` → `HardwareDebugger.DumpAll()`, còn lại → `TrayApp`.
@@ -63,6 +82,7 @@ App/
   Utils/      # Settings JSON, AutoStart, AdminHelper, HardwareDebugger
 Resources/
   gcc.ico
+installer/    # Inno Setup, build ra bin/Installer/
 ```
 
 ## Module chưa gắn UI (đừng duplicate)
