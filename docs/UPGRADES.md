@@ -67,6 +67,12 @@
 - [x] Tried on the machine: installing without .NET 10 (downloads and installs the runtime), uninstalling
 - [ ] Not seen on a machine: the "Downloading" / "Installing" runtime screens since they were split
 
+## D5. AMD testing support (v1.3.1)
+
+- [x] `--debug` also reports the Bellator firmware interface: `MICommonInterface` instances, the current mode and the fan speeds (read only). Checked on the Intel N176B as Administrator
+- [x] [TESTING_AMD.md](TESTING_AMD.md): how owners of an AMD model try the app and report the result
+- [ ] Nobody has tried the app on an AMD laptop yet
+
 ## E1. Fan control: groundwork (coded, clean build, **not tested on the machine**)
 
 - [x] `FanControl` (Power) + `BellatorWmiClient`: WMI methods 20 `MaxFanSpeedSwitch` `[fan type, on/off]` and 21 `MaxFanSpeed` `[fan type, value]`. The value is an RPM cap in hundreds (24 = 2400 RPM); 0 = CPU/GPU fan, 1 = system fan

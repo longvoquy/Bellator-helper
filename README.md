@@ -63,6 +63,8 @@ The files are not code-signed, so Windows SmartScreen may show a warning the fir
 
 Developed for the **Bellator / Lecoo Fighter N176B** (Intel i7-13650HX, RTX 5060 Laptop) on Windows 11. Similar models may work, but they have not been tested. If you try one, please [open an issue](https://github.com/longvoquy/Bellator-helper/issues) with the result.
 
+**AMD CPU?** Not tested yet. Follow the 10-minute [AMD testing guide](docs/TESTING_AMD.md) and tell us how it went.
+
 ## FAQ
 
 <details>

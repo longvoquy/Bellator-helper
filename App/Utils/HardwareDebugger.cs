@@ -2,6 +2,7 @@ using System.Management;
 using System.Text;
 using LibreHardwareMonitor.Hardware;
 using BHelper.App.Hardware;
+using BHelper.App.Power;
 using Microsoft.Win32;
 
 namespace BHelper.App.Utils;
@@ -39,6 +40,9 @@ public static class HardwareDebugger
 
         sb.AppendLine();
         DumpWmi(sb);
+
+        sb.AppendLine();
+        DumpBellatorWmi(sb);
 
         sb.AppendLine();
         DumpRegistryServices(sb);
@@ -121,6 +125,21 @@ public static class HardwareDebugger
         DumpWmiQuery(sb, "Win32_Processor", "SELECT Name, CurrentClockSpeed FROM Win32_Processor");
         DumpWmiQuery(sb, "Win32_Fan", "SELECT Name, DesiredSpeed FROM Win32_Fan");
         DumpWmiQuery(sb, "MSAcpi_ThermalZone", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature", @"root\WMI");
+    }
+
+    // Read-only: shows whether the firmware interface behind the modes and fan speed exists and answers.
+    private static void DumpBellatorWmi(StringBuilder sb)
+    {
+        sb.AppendLine("=== Bellator firmware WMI ===");
+
+        // Lists every instance, because BellatorWmiClient only talks to one fixed instance name.
+        DumpWmiQuery(sb, "MICommonInterface", "SELECT * FROM MICommonInterface", @"root\WMI");
+
+        var modeOk = BellatorWmiClient.TryGetSystemPerMode(out var mode);
+        sb.AppendLine($"Read mode: ok={modeOk} value={(byte)mode} ({mode})");
+
+        var fansOk = BellatorWmiClient.TryGetFanSpeeds(out var cpu, out var gpu, out var sys);
+        sb.AppendLine($"Read fan speeds: ok={fansOk} cpu={cpu} gpu={gpu} sys={sys}");
     }
 
     private static void DumpWmiQuery(StringBuilder sb, string title, string query, string? scopePath = null)
