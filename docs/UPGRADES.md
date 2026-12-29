@@ -48,6 +48,16 @@
 - [x] Tooltip hàng Battery vẽ tối, rộng tối đa khoảng 240px
 - [x] Menu tray là tool window (`TrayContextMenu`) để không có nút Bellator trên taskbar khi mở menu. **Chưa kiểm chứng**: cần đo lại cửa sổ sau khi build
 
+## D3. Giao diện kiểu Windows 11 (đã code, build sạch, **chưa chạy thử trong app thật**)
+
+- [x] Nền xám than, card bo góc, chữ phụ màu xám, màu nhấn theo mode (Silent tím, Balanced trắng, Beast vàng, Battle đỏ)
+- [x] Dashboard: card CPU và GPU (nhiệt độ đổi màu theo mức nóng), RAM và Battery có thanh phần trăm, card cài đặt gồm Fan, Mode key, Run at startup
+- [x] `FanForm` dùng cùng bộ control; nút Apply là nút chính
+- [x] Đổi mode từ dashboard và menu tray chạy nền, theo đúng thứ tự bấm; bật/tắt Run at startup cũng chạy nền và bỏ qua cú bấm trong lúc chờ
+- [x] Cấu hình giới hạn quạt chỉ lưu khi lệnh WMI thành công; nếu lỗi thì gửi lại trạng thái đã lưu. Kết quả hiện ngay trong `FanForm`, không còn balloon (trừ khi lỗi mà cửa sổ đã đóng)
+- [x] Góc cửa sổ do DWM vẽ trên Windows 11; Windows 10 dùng `Region`
+- [ ] Cần xem trên máy: đổi mode, đổi phím tắt, kéo cửa sổ, chuyển giữa hai màn hình khác DPI, Windows 10
+
 ## E1. Điều khiển quạt: phần nền (đã code, build sạch, **chưa test trên máy**)
 
 - [x] `FanControl` (Power) + `BellatorWmiClient`: method WMI 20 `MaxFanSpeedSwitch` `[loại quạt, bật/tắt]` và 21 `MaxFanSpeed` `[loại quạt, giá trị]`. Giá trị là trần RPM tính theo trăm vòng/phút (24 = 2400 RPM), 0 = quạt CPU/GPU, 1 = quạt hệ thống

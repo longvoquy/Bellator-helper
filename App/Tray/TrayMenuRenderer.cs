@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using BHelper.App.Power;
 
 namespace BHelper.App.Tray;
 
@@ -22,7 +23,7 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {
-        using var pen = new Pen(TrayTheme.ModeButtonBorder);
+        using var pen = new Pen(TrayTheme.Border);
         var bounds = e.AffectedBounds;
         e.Graphics.DrawRectangle(pen, 0, 0, bounds.Width - 1, bounds.Height - 1);
     }
@@ -42,15 +43,16 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
 
         var rect = new Rectangle(ItemInset, 1, e.Item.Width - ItemInset * 2, e.Item.Height - 2);
         using var path = RoundedPath(rect, ItemRadius);
-        using var brush = new SolidBrush(TrayTheme.Surface);
+        using var brush = new SolidBrush(TrayTheme.SurfaceHover);
         graphics.FillPath(brush, path);
     }
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         // Disabled items are the read-only info lines (temperatures, battery): keep them readable.
-        e.TextColor = e.Item.Enabled ? TrayTheme.Text : TrayTheme.TooltipTitle;
-        base.OnRenderItemText(e);
+        // Drawn here because the base class ignores TextColor for disabled items.
+        var color = e.Item.Enabled ? TrayTheme.Text : TrayTheme.TextMuted;
+        TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, color, e.TextFormat);
     }
 
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
@@ -62,7 +64,7 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
         box.Inflate(-1, -1);
         using (var path = RoundedPath(box, 4))
         using (var fill = new SolidBrush(TrayTheme.Surface))
-        using (var border = new Pen(TrayTheme.ModeButtonSelectedBorder, 1.5f))
+        using (var border = new Pen(TrayTheme.ModeAccent(PowerMode.Current), 1.5f))
         {
             graphics.FillPath(fill, path);
             graphics.DrawPath(border, path);
@@ -82,7 +84,7 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
     {
-        using var pen = new Pen(TrayTheme.ModeButtonBorder);
+        using var pen = new Pen(TrayTheme.Border);
         var y = e.Item.Height / 2;
         e.Graphics.DrawLine(pen, ItemInset * 2, y, e.Item.Width - ItemInset * 2, y);
     }
@@ -110,10 +112,10 @@ internal sealed class TrayMenuRenderer : ToolStripProfessionalRenderer
         public override Color ImageMarginGradientBegin => TrayTheme.Background;
         public override Color ImageMarginGradientMiddle => TrayTheme.Background;
         public override Color ImageMarginGradientEnd => TrayTheme.Background;
-        public override Color MenuBorder => TrayTheme.ModeButtonBorder;
+        public override Color MenuBorder => TrayTheme.Border;
         public override Color MenuItemBorder => TrayTheme.Surface;
         public override Color MenuItemSelected => TrayTheme.Surface;
-        public override Color SeparatorDark => TrayTheme.ModeButtonBorder;
-        public override Color SeparatorLight => TrayTheme.ModeButtonBorder;
+        public override Color SeparatorDark => TrayTheme.Border;
+        public override Color SeparatorLight => TrayTheme.Border;
     }
 }

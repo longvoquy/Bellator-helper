@@ -9,6 +9,7 @@ internal sealed class DarkSlider : Control
     private int _maximum = 100;
     private int _value;
     private bool _dragging;
+    private Color _accent = TrayTheme.Text;
 
     public DarkSlider()
     {
@@ -22,6 +23,17 @@ internal sealed class DarkSlider : Control
     }
 
     public event EventHandler? ValueChanged;
+
+    public Color Accent
+    {
+        get => _accent;
+        set
+        {
+            if (_accent == value) return;
+            _accent = value;
+            Invalidate();
+        }
+    }
 
     public int Minimum => _minimum;
     public int Maximum => _maximum;
@@ -80,9 +92,8 @@ internal sealed class DarkSlider : Control
         var trackLeft = ThumbSize / 2f;
         var trackRight = Width - ThumbSize / 2f;
 
-        var trackColor = Enabled ? TrayTheme.ModeButtonBorder : Color.FromArgb(30, 38, 52);
-        var fillColor = Enabled ? TrayTheme.ModeButtonSelectedBorder : Color.FromArgb(70, 78, 92);
-        var thumbColor = Enabled ? TrayTheme.Text : Color.FromArgb(120, 128, 142);
+        var trackColor = Enabled ? TrayTheme.Track : TrayTheme.Border;
+        var fillColor = Enabled ? _accent : TrayTheme.Track;
 
         using (var track = new Pen(trackColor, TrackHeight) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             graphics.DrawLine(track, trackLeft, centerY, trackRight, centerY);
@@ -91,12 +102,16 @@ internal sealed class DarkSlider : Control
             graphics.DrawLine(fill, trackLeft, centerY, thumbX, centerY);
 
         var radius = ThumbSize / 2f;
-        using var thumb = new SolidBrush(thumbColor);
-        graphics.FillEllipse(thumb, thumbX - radius, centerY - radius, ThumbSize, ThumbSize);
+        using (var ring = new SolidBrush(TrayTheme.Track))
+            graphics.FillEllipse(ring, thumbX - radius, centerY - radius, ThumbSize, ThumbSize);
+
+        var dot = radius * 0.6f;
+        using (var thumb = new SolidBrush(Enabled ? _accent : TrayTheme.TextDisabled))
+            graphics.FillEllipse(thumb, thumbX - dot, centerY - dot, dot * 2f, dot * 2f);
 
         if (Focused && Enabled)
         {
-            using var focus = new Pen(TrayTheme.TooltipTitle, 1f);
+            using var focus = new Pen(TrayTheme.TextMuted, 1f);
             graphics.DrawEllipse(focus, thumbX - radius - 2, centerY - radius - 2, ThumbSize + 4, ThumbSize + 4);
         }
     }

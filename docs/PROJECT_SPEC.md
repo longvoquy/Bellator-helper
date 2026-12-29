@@ -145,7 +145,10 @@ File **một public type chính** (trừ nested nhỏ). Không gom nhiều monit
 | `SettingsForm.cs` | Dashboard popup (thay PopupForm trong plan cũ) | Dark theme qua `TrayTheme` |
 | `HardwareSnapshot.cs` | DTO readonly CPU/GPU temp cho UI | Mở rộng khi thêm RAM/fan |
 | `TrayIconHelper.cs` | Icon màu theo nhiệt độ | Dispose icon cũ khi đổi |
-| `TrayTheme.cs` | Màu nền/chữ UI | `#0A0E1A`, cyan text |
+| `TrayTheme.cs` | Bảng màu, font theo DPI, màu nhấn theo mode (`ModeAccent`) | Nền xám than; không viết màu cứng trong form |
+| `FanForm.cs` | Cửa sổ giới hạn quạt | Mở từ hàng Fan của dashboard |
+| `CardPanel.cs`, `UiButton.cs`, `ModeButton.cs`, `ToggleSwitch.cs`, `ThinProgressBar.cs`, `DarkSlider.cs` | Control tự vẽ | Kích thước logic 96 DPI, scale qua `TrayTheme.Scale` |
+| `UiDraw.cs`, `WindowChrome.cs` | Vẽ bo góc; góc cửa sổ (DWM trên Win 11, `Region` trên Win 10) và kéo cửa sổ | Dùng chung cho hai form |
 | `GlobalHotkeyWindow.cs` | Hotkey toàn cục (`RegisterHotKey`) qua `NativeWindow` ẩn | Mặc định Ctrl+Alt+P, cấu hình trong `Settings` |
 
 ### `App/Utils/`

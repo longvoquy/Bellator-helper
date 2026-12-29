@@ -30,6 +30,8 @@ public sealed class TrayApp : ApplicationContext
     private long _lastTrayHoverRefreshMs;
     private long _lastPowerSyncMs;
     private int _powerSyncRunning;
+    private readonly object _modeApplyLock = new();
+    private Task _modeApplyTask = Task.CompletedTask;
     private readonly System.Windows.Forms.Timer _powerDebounceTimer;
 
     private const int PowerSyncIntervalMs = 5000;
@@ -243,35 +245,38 @@ public sealed class TrayApp : ApplicationContext
         if (sender is not ToolStripMenuItem { Tag: PowerModeKind kind })
             return;
 
-        ApplyPowerMode(kind);
+        ApplyPowerModeInBackground(kind, persist: true);
     }
 
     private void OnSettingsFormModeChangeRequested(object? sender, PowerModeKind kind) =>
-        ApplyPowerMode(kind);
-
-    private void ApplyPowerMode(PowerModeKind kind)
-    {
-        if (!PowerMode.SetMode(kind))
-            return;
-
-        CommitPowerMode(kind, persist: true);
-    }
+        ApplyPowerModeInBackground(kind, persist: true);
 
     // WMI calls are slow; run them off the UI thread and commit the result on the UI thread.
+    // Requests are chained so quick clicks are applied in order and the last one wins.
     private void ApplyPowerModeInBackground(PowerModeKind kind, bool persist, bool notify = false)
     {
-        Task.Run(() =>
+        lock (_modeApplyLock)
         {
-            if (!PowerMode.SetMode(kind))
-                return;
-
-            _syncContext.Post(_ =>
+            _modeApplyTask = _modeApplyTask.ContinueWith(_ =>
             {
-                CommitPowerMode(kind, persist);
-                if (notify)
-                    ShowNotice($"Mode: {PerformanceProfile.GetDisplayName(kind)}");
-            }, null);
-        });
+                if (!PowerMode.SetMode(kind))
+                {
+                    // Move the highlight back to the mode that is really active.
+                    PostRefreshTray();
+                    return;
+                }
+
+                _syncContext.Post(_ =>
+                {
+                    if (_disposed)
+                        return;
+
+                    CommitPowerMode(kind, persist);
+                    if (notify)
+                        ShowNotice($"Mode: {PerformanceProfile.GetDisplayName(kind)}");
+                }, null);
+            }, TaskScheduler.Default);
+        }
     }
 
     private void ApplyAutoPowerMode()
@@ -578,28 +583,50 @@ public sealed class TrayApp : ApplicationContext
         var cpu = FanControl.GetRange(mode, FanKind.CpuGpu).Clamp(request.CpuGpuValue);
         var sys = FanControl.GetRange(mode, FanKind.Sys).Clamp(request.SysValue);
 
-        _settings.FanLimitEnabled = request.Enabled;
-        if (request.Enabled)
-        {
-            // Keep the chosen values only when the cap is on, so "Reset to auto" does not overwrite them.
-            _settings.FanCpuGpuLimits[key] = cpu;
-            _settings.FanSysLimits[key] = sys;
-        }
-
-        _settings.Save();
+        var previous = GetFanSettings(mode);
 
         Task.Run(() =>
         {
             var ok = FanControl.TryApply(mode, request.Enabled, cpu, sys);
+
+            // One fan may have accepted the change before the other failed: put the saved state back.
+            if (!ok)
+                FanControl.TryApply(mode, previous.Enabled, previous.CpuGpu, previous.Sys);
+
             _syncContext.Post(_ =>
             {
                 if (_disposed)
                     return;
 
                 if (ok)
-                    ShowNotice(request.Enabled ? "Fan limit applied." : "Fans are back to auto.");
-                else
-                    ShowNotice("Could not change the fan limit.", ToolTipIcon.Warning);
+                {
+                    _settings.FanLimitEnabled = request.Enabled;
+                    if (request.Enabled)
+                    {
+                        // Keep the chosen values only when the cap is on, so "Reset to auto" does not overwrite them.
+                        _settings.FanCpuGpuLimits[key] = cpu;
+                        _settings.FanSysLimits[key] = sys;
+                    }
+
+                    _settings.Save();
+
+                    // The mode changed while the command was running: give the new mode its own cap.
+                    if (PowerMode.Current != mode)
+                        ReapplyFanLimit(PowerMode.Current);
+                }
+                else if (_fanForm is not null)
+                {
+                    // Show the state that is really in effect.
+                    BindFanForm(_fanForm, PowerMode.Current);
+                }
+
+                var message = !ok ? "Could not change the fan limit."
+                    : request.Enabled ? "Fan limit applied." : "Fans are back to auto.";
+                _fanForm?.ShowApplyResult(message, ok);
+
+                // Closed before the command finished: a failure must still be seen.
+                if (!ok && _fanForm is not { Visible: true })
+                    ShowNotice(message, ToolTipIcon.Warning);
 
                 PostRefreshTray();
             }, null);

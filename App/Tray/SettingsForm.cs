@@ -1,77 +1,39 @@
-using System.Drawing.Drawing2D;
 using BHelper.App.Power;
 using BHelper.App.Utils;
 
 namespace BHelper.App.Tray;
 
+// Dashboard. Sizes are logical (96 DPI) and scaled with DeviceDpi in LayoutControls.
 public sealed class SettingsForm : Form
 {
-    private const int DesignDpi = 192;
-    private const int FormW = 848;
-    private const int FormH = 580;
-    private const int CornerRadius = 20;
+    private const int FormW = 400;
+    private const int Pad = 16;
+    private const int Gap = 8;
+    private const int HeaderH = 48;
+    private const int ModeButtonH = 72;
+    private const int TempCardH = 92;
+    private const int UsageCardH = 54;
+    private const int RowH = 38;
+    private const int CardInset = 4;
+    private const int ScreenMargin = 12;
 
-    private const int FormPad = 22;
-    private const int FormPadTop = 16;
-    private const int FormPadBottom = 24;
-    private const int InnerW = FormW - FormPad * 2;
-    private const int HeaderHeight = 72;
-
-    private const int StatRowHeight = 52;
-    private const int StatLabelWidth = 112;
-    private const int StatLabelPadLeft = 0;
-    private const int StatValuePadRight = 20;
-
-    private const int ModeTableRowHeight = 140;
-    private const int ModeButtonMargin = 8;
-    private const int ModeButtonBorderRadius = 10;
-    private const int ModeSectionIconSize = 32;
-    private const int ModeLabelH = 32;
-    private const int ModeLabelButtonGap = 8;
-    private const int ModePanelBottomPad = 0;
-    private const int StartupRowHeight = 48;
-
-    private readonly Panel headerPanel;
-    private readonly Label titleLabel;
-    private readonly Button closeButton;
-    private readonly Panel mainPanel;
-    private readonly TableLayoutPanel contentLayout;
-    private readonly Panel modePanel;
-    private readonly TableLayoutPanel modeLayout;
-    private readonly TableLayoutPanel modeTitleTable;
-    private readonly PictureBox modeIconBox;
-    private readonly Label modeTextLabel;
-    private readonly Panel modeButtonsTable;
-    private readonly Panel gpuPanel;
-    private readonly TableLayoutPanel gpuTable;
-    private readonly Label gpuTitleLabel;
-    private readonly Label cpuTempLabel;
-    private readonly Label gpuTempLabel;
-    private readonly Panel ramPanel;
-    private readonly TableLayoutPanel ramTable;
-    private readonly Label ramTitleLabel;
-    private readonly Label ramValueLabel;
-    private readonly Panel fanPanel;
-    private readonly TableLayoutPanel fanTable;
-    private readonly Label fanTitleLabel;
-    private readonly Label fanValueLabel;
-    private readonly Panel batteryPanel;
-    private readonly TableLayoutPanel batteryTable;
-    private readonly Label batteryTitleLabel;
-    private readonly Label batteryValueLabel;
-    private readonly CheckBox startupCheckBox;
-    private readonly FlowLayoutPanel hotkeyPanel;
-    private readonly Label hotkeyLabel;
-    private readonly Button hotkeyButton;
+    private readonly Label titleLabel = new();
+    private readonly CloseButton closeButton = new();
+    private readonly TempCard cpuCard = new("CPU");
+    private readonly TempCard gpuCard = new("GPU");
+    private readonly UsageCard ramCard = new("RAM");
+    private readonly UsageCard batteryCard = new("Battery");
+    private readonly CardPanel settingsCard = new();
+    private readonly RowButton fanRow = new() { Text = "Fan" };
+    private readonly RowButton hotkeyRow = new() { Text = "Mode key" };
+    private readonly ToggleSwitch startupCheckBox = new() { Text = "Run at startup" };
     private readonly Settings _settings;
     private readonly ToolTip _toolTip = new() { AutoPopDelay = 20000, InitialDelay = 300, ReshowDelay = 100 };
     private readonly List<ModeButton> _modeButtons = [];
 
-    private bool _dragging;
+    private bool _hasBattery;
     private bool _startupCheckUpdating;
     private bool _capturingHotkey;
-    private Point _dragStart;
-
 
     public sealed record HotkeyRequest(int Modifiers, int Key);
 
@@ -79,59 +41,34 @@ public sealed class SettingsForm : Form
     public event EventHandler? FanControlRequested;
     public event EventHandler<HotkeyRequest>? HotkeyChangeRequested;
 
-    private int ScaleDpi(int value) => (int)Math.Round(value * DeviceDpi / (double)DesignDpi);
+    private int S(int logical) => TrayTheme.Scale(this, logical);
 
     public SettingsForm(Settings settings)
     {
         _settings = settings;
-        headerPanel = new Panel();
-        titleLabel = new Label();
-        closeButton = new Button();
-        mainPanel = new Panel();
-        contentLayout = new TableLayoutPanel();
-        modePanel = new Panel();
-        modeLayout = new TableLayoutPanel();
-        modeTitleTable = new TableLayoutPanel();
-        modeIconBox = new PictureBox();
-        modeTextLabel = new Label();
-        modeButtonsTable = new Panel();
-        gpuPanel = new Panel();
-        gpuTable = new TableLayoutPanel();
-        gpuTitleLabel = new Label();
-        cpuTempLabel = new Label();
-        gpuTempLabel = new Label();
-        ramPanel = new Panel();
-        ramTable = new TableLayoutPanel();
-        ramTitleLabel = new Label();
-        ramValueLabel = new Label();
-        fanPanel = new Panel();
-        fanTable = new TableLayoutPanel();
-        fanTitleLabel = new Label();
-        fanValueLabel = new Label();
-        batteryPanel = new Panel();
-        batteryTable = new TableLayoutPanel();
-        batteryTitleLabel = new Label();
-        batteryValueLabel = new Label();
-        startupCheckBox = new CheckBox();
-        hotkeyPanel = new FlowLayoutPanel();
-        hotkeyLabel = new Label();
-        hotkeyButton = new Button();
 
-        BuildHotkeySection();
-        InitializeComponent();
-        ConfigureResponsiveLayout();
-
+        SuspendLayout();
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        BackColor = TrayTheme.Background;
+        ForeColor = TrayTheme.Text;
+        DoubleBuffered = true;
         Icon = AppIconHelper.CreateTrayIcon();
-        Region?.Dispose();
-        Region = RoundedRegion(FormW, FormH, CornerRadius);
 
         titleLabel.Text = AppBranding.ShortName;
-        closeButton.Image = ResourceImageHelper.LoadTinted("cross-23.png", TrayTheme.Text);
-        using var modeSectionIcon = ResourceImageHelper.Load("readiness_score_32dp_fill.png");
-        modeIconBox.Image = modeSectionIcon is null ? null : ScaleModeIcon(modeSectionIcon, ScaleDpi(ModeSectionIconSize));
+        titleLabel.TextAlign = ContentAlignment.MiddleLeft;
 
-        ApplyTheme();
         BuildModeButtons();
+        settingsCard.Controls.AddRange([fanRow, hotkeyRow, startupCheckBox]);
+        batteryCard.Panel.Visible = false;
+        Controls.AddRange(
+            [cpuCard.Panel, gpuCard.Panel, ramCard.Panel, batteryCard.Panel, settingsCard, titleLabel, closeButton]);
+
+        LayoutControls();
+        ResumeLayout(false);
+
         ConfigureStartupCheck();
         WireEvents();
         RefreshSettingsView();
@@ -140,13 +77,20 @@ public sealed class SettingsForm : Form
 
     public void PositionBottomRight()
     {
-        PerformLayout();
         var screen = Screen.FromPoint(Cursor.Position)
                      ?? Screen.PrimaryScreen
                      ?? Screen.AllScreens[0];
         var area = screen.WorkingArea;
-        Left = area.Right - Width - ScaleDpi(FormPad);
-        Top = area.Bottom - Height - ScaleDpi(FormPad);
+
+        // Enter the target screen first: its DPI decides the window size used below.
+        if (!Visible)
+        {
+            _ = Handle;
+            Location = area.Location;
+        }
+
+        Left = area.Right - Width - S(ScreenMargin);
+        Top = area.Bottom - Height - S(ScreenMargin);
     }
 
     public void ShowAll()
@@ -165,44 +109,34 @@ public sealed class SettingsForm : Form
 
     internal void ApplySnapshot(HardwareSnapshot snapshot, PowerModeKind mode)
     {
-        cpuTempLabel.Text = $"CPU: {FormatCpuTemp(snapshot.CpuTemp)}  Fan: {FormatRpm(snapshot.CpuFanRpm)}";
-        cpuTempLabel.ForeColor = TrayTheme.Text;
+        var needsAdmin = snapshot.CpuTemp <= 0f && !AdminHelper.IsRunningAsAdministrator();
+        cpuCard.Update(snapshot.CpuTemp, needsAdmin ? "Run as admin" : $"Fan {snapshot.CpuFanRpm} RPM");
+        gpuCard.Update(snapshot.GpuTemp, $"Fan {snapshot.GpuFanRpm} RPM");
+        ramCard.Update(FormatRam(snapshot), snapshot.RamUsagePercent);
+        batteryCard.Update(FormatBattery(snapshot), snapshot.BatteryPercent);
 
-        gpuTempLabel.Text = $"{FormatTemp(snapshot.GpuTemp)}  {FormatRpm(snapshot.GpuFanRpm)}";
-        gpuTempLabel.ForeColor = TrayTheme.Text;
+        fanRow.Value = _settings.FanLimitEnabled ? "Limited  \u203A" : "Auto  \u203A";
 
-        ramValueLabel.Text = FormatRam(snapshot);
-        ramValueLabel.ForeColor = TrayTheme.Text;
+        SetBatteryVisible(snapshot.HasBattery);
 
-        fanValueLabel.Text = _settings.FanLimitEnabled ? "Limited  >" : "Auto  >";
-        fanValueLabel.ForeColor = TrayTheme.Text;
-
-        SetBatteryRowVisible(snapshot.HasBattery);
-        batteryValueLabel.Text = FormatBattery(snapshot);
-        batteryValueLabel.ForeColor = TrayTheme.Text;
-
-        // Child controls do not inherit tooltips, so set it on every part of the row.
-        var batteryTip = snapshot.BatteryTooltip;
-        _toolTip.SetToolTip(batteryTitleLabel, batteryTip);
-        _toolTip.SetToolTip(batteryValueLabel, batteryTip);
-        _toolTip.SetToolTip(batteryTable, batteryTip);
+        // Child controls do not inherit tooltips, so set it on every part of the card.
+        foreach (var part in batteryCard.Parts)
+            _toolTip.SetToolTip(part, snapshot.BatteryTooltip);
 
         HighlightModeButton(mode);
     }
 
-    private static string FormatRpm(int rpm) =>
-        rpm > 0 ? $"{rpm} RPM" : "0 RPM";
-
-    // The row can appear while the dashboard is already open. Keep the bottom edge fixed so the
+    // The card can appear while the dashboard is already open. Keep the bottom edge fixed so the
     // taller form grows upward instead of sliding off the bottom of the screen.
-    private void SetBatteryRowVisible(bool visible)
+    private void SetBatteryVisible(bool visible)
     {
-        if (batteryPanel.Visible == visible)
+        if (_hasBattery == visible)
             return;
 
         var bottom = Bottom;
-        batteryPanel.Visible = visible;
-        PerformLayout();
+        _hasBattery = visible;
+        batteryCard.Panel.Visible = visible;
+        LayoutControls();
 
         if (Visible)
             Top = bottom - Height;
@@ -214,585 +148,92 @@ public sealed class SettingsForm : Form
             return "--";
 
         var health = snapshot.BatteryHealthPercent > 0 ? $"{snapshot.BatteryHealthPercent}%" : "--";
-        return $"{snapshot.BatteryPercent}%  {snapshot.BatteryStateText}  Health {health}  {snapshot.BatteryCycles} cycles";
+        return $"{snapshot.BatteryPercent}%  \u00B7  {snapshot.BatteryStateText}  \u00B7  Health {health}  \u00B7  {snapshot.BatteryCycles} cycles";
     }
 
     private static string FormatRam(HardwareSnapshot snapshot) =>
         snapshot.RamTotalGb > 0f
-            ? $"{snapshot.RamUsagePercent:0}%  ({snapshot.RamUsedGb:0.0} / {snapshot.RamTotalGb:0} GB)"
+            ? $"{snapshot.RamUsagePercent:0}%  \u00B7  {snapshot.RamUsedGb:0.0} / {snapshot.RamTotalGb:0} GB"
             : "--";
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.ApplyRoundedCorners(this);
+    }
 
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);
 
-        if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
-
-        Region?.Dispose();
-        Region = RoundedRegion(ClientSize.Width, ClientSize.Height, ScaleDpi(CornerRadius));
+        if (IsHandleCreated && ClientSize.Width > 0 && ClientSize.Height > 0)
+            WindowChrome.ApplyRoundedCorners(this);
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-
-        ConfigureResponsiveLayout();
-        BuildModeButtons();
-        HighlightModeButton(PowerMode.Current);
+        LayoutControls();
     }
 
-    private void InitializeComponent()
+    private void LayoutControls()
     {
         SuspendLayout();
 
-        ClientSize = new Size(FormW, FormH);
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.Manual;
-        BackColor = Color.Black;
-        ForeColor = Color.White;
-        AutoScaleDimensions = new SizeF(192F, 192F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        MinimumSize = new Size(820, 140);
+        var left = S(Pad);
+        var width = S(FormW) - left * 2;
+        var gap = S(Gap);
+        var closeSize = S(32);
 
-        // headerPanel
-        headerPanel.SuspendLayout();
-        headerPanel.Dock = DockStyle.Top;
-        headerPanel.Location = new Point(0, 0);
-        headerPanel.Margin = new Padding(0);
-        headerPanel.Name = "headerPanel";
-        headerPanel.Padding = new Padding(20, 0, 12, 0);
-        headerPanel.Size = new Size(FormW, HeaderHeight);
+        titleLabel.Font = TrayTheme.UiFont(this, 16, semibold: true);
+        titleLabel.SetBounds(left, 0, width - closeSize, S(HeaderH));
+        closeButton.SetBounds(left + width - closeSize + S(6), (S(HeaderH) - closeSize) / 2, closeSize, closeSize);
 
-        // titleLabel
-        titleLabel.Dock = DockStyle.Fill;
-        titleLabel.Location = new Point(20, 0);
-        titleLabel.Margin = new Padding(0);
-        titleLabel.Name = "titleLabel";
-        titleLabel.Size = new Size(FormW - 20 - 84, HeaderHeight);
-        titleLabel.Text = "B-helper";
-        titleLabel.TextAlign = ContentAlignment.MiddleLeft;
+        var top = S(HeaderH);
+        var modeWidth = (width - gap * (_modeButtons.Count - 1)) / _modeButtons.Count;
+        for (var i = 0; i < _modeButtons.Count; i++)
+        {
+            _modeButtons[i].Font = TrayTheme.UiFont(this, 12);
+            _modeButtons[i].SetBounds(left + i * (modeWidth + gap), top, modeWidth, S(ModeButtonH));
+        }
 
-        // closeButton
-        closeButton.Cursor = Cursors.Hand;
-        closeButton.Dock = DockStyle.Right;
-        closeButton.FlatStyle = FlatStyle.Flat;
-        closeButton.Location = new Point(FormW - 84, 0);
-        closeButton.Margin = new Padding(0);
-        closeButton.Name = "closeButton";
-        closeButton.Size = new Size(72, HeaderHeight);
-        closeButton.TabStop = false;
-        closeButton.UseVisualStyleBackColor = false;
+        top += S(ModeButtonH) + gap;
+        var half = (width - gap) / 2;
+        cpuCard.Layout(new Rectangle(left, top, half, S(TempCardH)));
+        gpuCard.Layout(new Rectangle(left + width - half, top, half, S(TempCardH)));
 
-        headerPanel.Controls.Add(titleLabel);
-        headerPanel.Controls.Add(closeButton);
-        headerPanel.ResumeLayout(false);
+        top += S(TempCardH) + gap;
+        ramCard.Layout(new Rectangle(left, top, width, S(UsageCardH)));
+        top += S(UsageCardH) + gap;
 
-        // mainPanel
-        mainPanel.SuspendLayout();
-        mainPanel.Dock = DockStyle.Top;
-        mainPanel.Location = new Point(0, HeaderHeight);
-        mainPanel.Margin = new Padding(0);
-        mainPanel.Name = "mainPanel";
-        mainPanel.Padding = new Padding(0, FormPadTop, 0, FormPadBottom);
-        mainPanel.Size = new Size(FormW, FormH - HeaderHeight);
-        mainPanel.AutoSize = true;
-        mainPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        if (_hasBattery)
+        {
+            batteryCard.Layout(new Rectangle(left, top, width, S(UsageCardH)));
+            top += S(UsageCardH) + gap;
+        }
 
-        // contentLayout
-        contentLayout.SuspendLayout();
-        contentLayout.ColumnCount = 1;
-        contentLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        contentLayout.Dock = DockStyle.Top;
-        contentLayout.Location = new Point(0, 0);
-        contentLayout.Margin = Padding.Empty;
-        contentLayout.Name = "contentLayout";
-        contentLayout.RowCount = 7;
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        contentLayout.Size = new Size(FormW, FormH - HeaderHeight - FormPadTop - FormPadBottom);
-        contentLayout.AutoSize = true;
-        contentLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        var inset = S(CardInset);
+        var rowTop = inset;
+        foreach (var row in new Control[] { fanRow, hotkeyRow, startupCheckBox })
+        {
+            row.Font = TrayTheme.UiFont(this, 13);
+            row.SetBounds(inset, rowTop, width - inset * 2, S(RowH));
+            rowTop += S(RowH);
+        }
 
-        // modePanel
-        modePanel.SuspendLayout();
-        modePanel.Dock = DockStyle.Top;
-        modePanel.Location = new Point(0, 0);
-        modePanel.Margin = Padding.Empty;
-        modePanel.Padding = new Padding(20, 0, 20, 0);
-        modePanel.Name = "modePanel";
-        modePanel.Size = new Size(FormW, ModeLabelH + ModeLabelButtonGap + ModeTableRowHeight + ModePanelBottomPad);
-        modePanel.AutoSize = true;
-        modePanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        settingsCard.SetBounds(left, top, width, rowTop + inset);
+        top += settingsCard.Height;
 
-        // modeLayout
-        modeLayout.SuspendLayout();
-        modeLayout.ColumnCount = 1;
-        modeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        modeLayout.Dock = DockStyle.Top;
-        modeLayout.Location = new Point(20, 0);
-        modeLayout.Margin = new Padding(0);
-        modeLayout.Name = "modeLayout";
-        modeLayout.RowCount = 2;
-        modeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, ModeLabelH + ModeLabelButtonGap));
-        modeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, ModeTableRowHeight));
-        modeLayout.Size = new Size(InnerW, ModeLabelH + ModeLabelButtonGap + ModeTableRowHeight + ModePanelBottomPad);
-        modeLayout.AutoSize = true;
-        modeLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-
-        // modeTitleTable
-        modeTitleTable.SuspendLayout();
-        modeTitleTable.ColumnCount = 3;
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, ModeSectionIconSize));
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        modeTitleTable.RowCount = 1;
-        modeTitleTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        modeTitleTable.Dock = DockStyle.Fill;
-        modeTitleTable.Location = new Point(0, 0);
-        modeTitleTable.Margin = Padding.Empty;
-        modeTitleTable.Name = "modeTitleTable";
-        modeTitleTable.Size = new Size(InnerW, ModeLabelH + ModeLabelButtonGap);
-        modeTitleTable.AutoSize = true;
-        modeTitleTable.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-
-        // modeIconBox
-        modeIconBox.Dock = DockStyle.Fill;
-        modeIconBox.Margin = Padding.Empty;
-        modeIconBox.Name = "modeIconBox";
-        modeIconBox.Size = new Size(ModeSectionIconSize, ModeSectionIconSize);
-        modeIconBox.SizeMode = PictureBoxSizeMode.Zoom;
-        modeIconBox.TabStop = false;
-
-        // modeTextLabel
-        modeTextLabel.AutoSize = true;
-        modeTextLabel.Dock = DockStyle.Fill;
-        modeTextLabel.Location = new Point(ModeSectionIconSize + 8, 0);
-        modeTextLabel.Margin = new Padding(8, 0, 8, 0);
-        modeTextLabel.Name = "modeTextLabel";
-        modeTextLabel.Size = new Size(38, 15);
-        modeTextLabel.Text = "Mode";
-        modeTextLabel.TextAlign = ContentAlignment.MiddleLeft;
-
-        // cpuTempLabel
-        cpuTempLabel.AutoSize = true;
-        cpuTempLabel.Dock = DockStyle.Fill;
-        cpuTempLabel.Location = Point.Empty;
-        cpuTempLabel.Margin = new Padding(8, 0, 0, 0);
-        cpuTempLabel.Name = "cpuTempLabel";
-        cpuTempLabel.Size = new Size(50, 15);
-        cpuTempLabel.Text = "CPU: --";
-        cpuTempLabel.TextAlign = ContentAlignment.MiddleRight;
-
-        modeTitleTable.Controls.Add(modeIconBox, 0, 0);
-        modeTitleTable.Controls.Add(modeTextLabel, 1, 0);
-        modeTitleTable.Controls.Add(cpuTempLabel, 2, 0);
-        modeTitleTable.ResumeLayout(false);
-        modeTitleTable.PerformLayout();
-
-        // modeButtonsTable
-        modeButtonsTable.Dock = DockStyle.Fill;
-        modeButtonsTable.Location = Point.Empty;
-        modeButtonsTable.Margin = new Padding(0);
-        modeButtonsTable.Name = "modeButtonsTable";
-        modeButtonsTable.Size = new Size(InnerW, ModeTableRowHeight);
-
-        modeLayout.Controls.Add(modeTitleTable, 0, 0);
-        modeLayout.Controls.Add(modeButtonsTable, 0, 1);
-        modeLayout.ResumeLayout(false);
-        modeLayout.PerformLayout();
-
-        modePanel.Controls.Add(modeLayout);
-        modePanel.ResumeLayout(false);
-        modePanel.PerformLayout();
-
-        // gpuPanel
-        gpuPanel.SuspendLayout();
-        gpuPanel.Dock = DockStyle.Top;
-        gpuPanel.Location = new Point(0, 0);
-        gpuPanel.Margin = new Padding(0, 16, 0, 0);
-        gpuPanel.Padding = new Padding(20, 0, 20, 0);
-        gpuPanel.Name = "gpuPanel";
-        gpuPanel.Size = new Size(FormW, StatRowHeight);
-
-        // gpuTable
-        gpuTable.SuspendLayout();
-        gpuTable.ColumnCount = 2;
-        gpuTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StatLabelWidth));
-        gpuTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        gpuTable.Dock = DockStyle.Fill;
-        gpuTable.Location = new Point(20, 0);
-        gpuTable.Margin = new Padding(0);
-        gpuTable.Name = "gpuTable";
-        gpuTable.RowCount = 1;
-        gpuTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        gpuTable.Size = new Size(InnerW, StatRowHeight);
-
-        // gpuTitleLabel
-        gpuTitleLabel.Dock = DockStyle.Fill;
-        gpuTitleLabel.Location = new Point(0, 0);
-        gpuTitleLabel.Margin = new Padding(0);
-        gpuTitleLabel.Name = "gpuTitleLabel";
-        gpuTitleLabel.Padding = new Padding(StatLabelPadLeft, 0, 0, 0);
-        gpuTitleLabel.Size = new Size(StatLabelWidth, StatRowHeight);
-        gpuTitleLabel.Text = "GPU";
-        gpuTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
-
-        // gpuTempLabel
-        gpuTempLabel.Dock = DockStyle.Fill;
-        gpuTempLabel.Location = new Point(StatLabelWidth, 0);
-        gpuTempLabel.Margin = new Padding(0);
-        gpuTempLabel.Name = "gpuTempLabel";
-        gpuTempLabel.Padding = new Padding(0, 0, StatValuePadRight, 0);
-        gpuTempLabel.Size = new Size(InnerW - StatLabelWidth, StatRowHeight);
-        gpuTempLabel.Text = "--";
-        gpuTempLabel.TextAlign = ContentAlignment.MiddleRight;
-
-        gpuTable.Controls.Add(gpuTitleLabel, 0, 0);
-        gpuTable.Controls.Add(gpuTempLabel, 1, 0);
-        gpuTable.ResumeLayout(false);
-
-        gpuPanel.Controls.Add(gpuTable);
-        gpuPanel.ResumeLayout(false);
-
-        // fanPanel: click to open the fan window
-        fanPanel.SuspendLayout();
-        fanPanel.Dock = DockStyle.Top;
-        fanPanel.Location = new Point(0, 0);
-        fanPanel.Margin = new Padding(0, 16, 0, 0);
-        fanPanel.Padding = new Padding(20, 0, 20, 0);
-        fanPanel.Name = "fanPanel";
-        fanPanel.Size = new Size(FormW, StatRowHeight);
-        fanPanel.Cursor = Cursors.Hand;
-
-        // fanTable
-        fanTable.SuspendLayout();
-        fanTable.ColumnCount = 2;
-        fanTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StatLabelWidth));
-        fanTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        fanTable.Dock = DockStyle.Fill;
-        fanTable.Location = new Point(20, 0);
-        fanTable.Margin = new Padding(0);
-        fanTable.Name = "fanTable";
-        fanTable.RowCount = 1;
-        fanTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        fanTable.Size = new Size(InnerW, StatRowHeight);
-        fanTable.Cursor = Cursors.Hand;
-
-        // fanTitleLabel
-        fanTitleLabel.Dock = DockStyle.Fill;
-        fanTitleLabel.Location = new Point(0, 0);
-        fanTitleLabel.Margin = new Padding(0);
-        fanTitleLabel.Name = "fanTitleLabel";
-        fanTitleLabel.Padding = new Padding(StatLabelPadLeft, 0, 0, 0);
-        fanTitleLabel.Size = new Size(StatLabelWidth, StatRowHeight);
-        fanTitleLabel.Text = "Fan";
-        fanTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
-        fanTitleLabel.Cursor = Cursors.Hand;
-
-        // fanValueLabel
-        fanValueLabel.Dock = DockStyle.Fill;
-        fanValueLabel.Location = new Point(StatLabelWidth, 0);
-        fanValueLabel.Margin = new Padding(0);
-        fanValueLabel.Name = "fanValueLabel";
-        fanValueLabel.Padding = new Padding(0, 0, StatValuePadRight, 0);
-        fanValueLabel.Size = new Size(InnerW - StatLabelWidth, StatRowHeight);
-        fanValueLabel.Text = "Auto  >";
-        fanValueLabel.TextAlign = ContentAlignment.MiddleRight;
-        fanValueLabel.Cursor = Cursors.Hand;
-
-        fanTable.Controls.Add(fanTitleLabel, 0, 0);
-        fanTable.Controls.Add(fanValueLabel, 1, 0);
-        fanTable.ResumeLayout(false);
-
-        fanPanel.Controls.Add(fanTable);
-        fanPanel.ResumeLayout(false);
-
-        // ramPanel
-        ramPanel.SuspendLayout();
-        ramPanel.Dock = DockStyle.Top;
-        ramPanel.Location = new Point(0, 0);
-        ramPanel.Margin = new Padding(0, 16, 0, 0);
-        ramPanel.Padding = new Padding(20, 0, 20, 0);
-        ramPanel.Name = "ramPanel";
-        ramPanel.Size = new Size(FormW, StatRowHeight);
-
-        // ramTable
-        ramTable.SuspendLayout();
-        ramTable.ColumnCount = 2;
-        ramTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StatLabelWidth));
-        ramTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        ramTable.Dock = DockStyle.Fill;
-        ramTable.Location = new Point(20, 0);
-        ramTable.Margin = new Padding(0);
-        ramTable.Name = "ramTable";
-        ramTable.RowCount = 1;
-        ramTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        ramTable.Size = new Size(InnerW, StatRowHeight);
-
-        // ramTitleLabel
-        ramTitleLabel.Dock = DockStyle.Fill;
-        ramTitleLabel.Location = new Point(0, 0);
-        ramTitleLabel.Margin = new Padding(0);
-        ramTitleLabel.Name = "ramTitleLabel";
-        ramTitleLabel.Padding = new Padding(StatLabelPadLeft, 0, 0, 0);
-        ramTitleLabel.Size = new Size(StatLabelWidth, StatRowHeight);
-        ramTitleLabel.Text = "RAM";
-        ramTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
-
-        // ramValueLabel
-        ramValueLabel.Dock = DockStyle.Fill;
-        ramValueLabel.Location = new Point(StatLabelWidth, 0);
-        ramValueLabel.Margin = new Padding(0);
-        ramValueLabel.Name = "ramValueLabel";
-        ramValueLabel.Padding = new Padding(0, 0, StatValuePadRight, 0);
-        ramValueLabel.Size = new Size(InnerW - StatLabelWidth, StatRowHeight);
-        ramValueLabel.Text = "--";
-        ramValueLabel.TextAlign = ContentAlignment.MiddleRight;
-
-        ramTable.Controls.Add(ramTitleLabel, 0, 0);
-        ramTable.Controls.Add(ramValueLabel, 1, 0);
-        ramTable.ResumeLayout(false);
-
-        ramPanel.Controls.Add(ramTable);
-        ramPanel.ResumeLayout(false);
-
-        // batteryPanel (hidden until a battery is reported)
-        batteryPanel.SuspendLayout();
-        batteryPanel.Dock = DockStyle.Top;
-        batteryPanel.Visible = false;
-        batteryPanel.Location = new Point(0, 0);
-        batteryPanel.Margin = new Padding(0, 16, 0, 0);
-        batteryPanel.Padding = new Padding(20, 0, 20, 0);
-        batteryPanel.Name = "batteryPanel";
-        batteryPanel.Size = new Size(FormW, StatRowHeight);
-
-        // batteryTable
-        batteryTable.SuspendLayout();
-        batteryTable.ColumnCount = 2;
-        batteryTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StatLabelWidth));
-        batteryTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        batteryTable.Dock = DockStyle.Fill;
-        batteryTable.Location = new Point(20, 0);
-        batteryTable.Margin = new Padding(0);
-        batteryTable.Name = "batteryTable";
-        batteryTable.RowCount = 1;
-        batteryTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        batteryTable.Size = new Size(InnerW, StatRowHeight);
-
-        // batteryTitleLabel
-        batteryTitleLabel.Dock = DockStyle.Fill;
-        batteryTitleLabel.Location = new Point(0, 0);
-        batteryTitleLabel.Margin = new Padding(0);
-        batteryTitleLabel.Name = "batteryTitleLabel";
-        batteryTitleLabel.Padding = new Padding(StatLabelPadLeft, 0, 0, 0);
-        batteryTitleLabel.Size = new Size(StatLabelWidth, StatRowHeight);
-        batteryTitleLabel.Text = "Battery";
-        batteryTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
-
-        // batteryValueLabel
-        batteryValueLabel.Dock = DockStyle.Fill;
-        batteryValueLabel.Location = new Point(StatLabelWidth, 0);
-        batteryValueLabel.Margin = new Padding(0);
-        batteryValueLabel.Name = "batteryValueLabel";
-        batteryValueLabel.Padding = new Padding(0, 0, StatValuePadRight, 0);
-        batteryValueLabel.Size = new Size(InnerW - StatLabelWidth, StatRowHeight);
-        batteryValueLabel.Text = "--";
-        batteryValueLabel.TextAlign = ContentAlignment.MiddleRight;
-
-        batteryTable.Controls.Add(batteryTitleLabel, 0, 0);
-        batteryTable.Controls.Add(batteryValueLabel, 1, 0);
-        batteryTable.ResumeLayout(false);
-
-        batteryPanel.Controls.Add(batteryTable);
-        batteryPanel.ResumeLayout(false);
-
-        // startupCheckBox
-        startupCheckBox.Dock = DockStyle.Top;
-        startupCheckBox.Location = new Point(20, 0);
-        startupCheckBox.Margin = new Padding(20, 16, 20, 0);
-        startupCheckBox.Name = "startupCheckBox";
-        startupCheckBox.Size = new Size(InnerW, StartupRowHeight);
-        startupCheckBox.Text = "Run at startup";
-        startupCheckBox.UseVisualStyleBackColor = false;
-
-        // Add to contentLayout
-        contentLayout.Controls.Add(modePanel, 0, 0);
-        contentLayout.Controls.Add(gpuPanel, 0, 1);
-        contentLayout.Controls.Add(fanPanel, 0, 2);
-        contentLayout.Controls.Add(ramPanel, 0, 3);
-        contentLayout.Controls.Add(batteryPanel, 0, 4);
-        contentLayout.Controls.Add(hotkeyPanel, 0, 5);
-        contentLayout.Controls.Add(startupCheckBox, 0, 6);
-
-        contentLayout.ResumeLayout(false);
-        contentLayout.PerformLayout();
-
-        mainPanel.Controls.Add(contentLayout);
-        mainPanel.ResumeLayout(false);
-        mainPanel.PerformLayout();
-
-        Controls.Add(mainPanel);
-        Controls.Add(headerPanel);
-
+        ClientSize = new Size(S(FormW), top + S(Pad));
         ResumeLayout(false);
-        PerformLayout();
-    }
-
-    private void ConfigureResponsiveLayout()
-    {
-        headerPanel.Height = ScaleDpi(HeaderHeight);
-        headerPanel.Padding = new Padding(ScaleDpi(20), 0, ScaleDpi(12), 0);
-        closeButton.Width = ScaleDpi(72);
-
-        mainPanel.Padding = new Padding(0, ScaleDpi(FormPadTop), 0, ScaleDpi(FormPadBottom));
-
-        modePanel.Height = ScaleDpi(ModeLabelH + ModeLabelButtonGap + ModeTableRowHeight + ModePanelBottomPad);
-        modePanel.Padding = new Padding(ScaleDpi(20), 0, ScaleDpi(20), 0);
-
-        modeLayout.RowStyles.Clear();
-        modeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, ScaleDpi(ModeLabelH + ModeLabelButtonGap)));
-        modeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, ScaleDpi(ModeTableRowHeight)));
-
-        modeTitleTable.ColumnStyles.Clear();
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, ScaleDpi(ModeSectionIconSize)));
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        modeTitleTable.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        modeTitleTable.RowStyles.Clear();
-        modeTitleTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-        modeIconBox.Size = new Size(ScaleDpi(ModeSectionIconSize), ScaleDpi(ModeSectionIconSize));
-        modeIconBox.Margin = Padding.Empty;
-        modeTextLabel.Margin = new Padding(ScaleDpi(8), 0, ScaleDpi(8), 0);
-
-        cpuTempLabel.Margin = new Padding(ScaleDpi(8), 0, 0, 0);
-
-        ConfigureStatRow(gpuPanel, gpuTable, gpuTitleLabel, gpuTempLabel);
-        ConfigureStatRow(fanPanel, fanTable, fanTitleLabel, fanValueLabel);
-        ConfigureStatRow(ramPanel, ramTable, ramTitleLabel, ramValueLabel);
-        ConfigureStatRow(batteryPanel, batteryTable, batteryTitleLabel, batteryValueLabel);
-
-        startupCheckBox.Height = ScaleDpi(StartupRowHeight);
-        startupCheckBox.Margin = new Padding(ScaleDpi(20), ScaleDpi(16), ScaleDpi(20), 0);
-    }
-
-    private void ConfigureStatRow(Panel panel, TableLayoutPanel table, Label titleLabel, Label valueLabel)
-    {
-        panel.Height = ScaleDpi(StatRowHeight);
-        panel.Padding = new Padding(ScaleDpi(20), 0, ScaleDpi(20), 0);
-        panel.Margin = new Padding(0, ScaleDpi(16), 0, 0);
-        panel.Dock = DockStyle.Top;
-
-        table.ColumnStyles.Clear();
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, ScaleDpi(StatLabelWidth)));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        table.RowStyles.Clear();
-        table.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-        titleLabel.Padding = new Padding(ScaleDpi(StatLabelPadLeft), 0, 0, 0);
-        valueLabel.Padding = new Padding(0, 0, ScaleDpi(StatValuePadRight), 0);
-    }
-
-    private void ApplyTheme()
-    {
-        BackColor = TrayTheme.Background;
-        ForeColor = TrayTheme.Text;
-
-        headerPanel.BackColor = TrayTheme.Background;
-        titleLabel.BackColor = TrayTheme.Background;
-        titleLabel.ForeColor = TrayTheme.Text;
-        titleLabel.Font = TrayTheme.Title;
-
-        closeButton.BackColor = TrayTheme.Background;
-        closeButton.ForeColor = TrayTheme.Text;
-        closeButton.FlatAppearance.BorderSize = 0;
-        closeButton.FlatAppearance.MouseOverBackColor = TrayTheme.Background;
-        closeButton.FlatAppearance.MouseDownBackColor = TrayTheme.Background;
-
-        mainPanel.BackColor = TrayTheme.Background;
-        contentLayout.BackColor = TrayTheme.Background;
-        modePanel.BackColor = TrayTheme.Background;
-        modeLayout.BackColor = TrayTheme.Background;
-        modeTitleTable.BackColor = TrayTheme.Background;
-        modeIconBox.BackColor = TrayTheme.Background;
-        modeTextLabel.BackColor = TrayTheme.Background;
-        modeTextLabel.ForeColor = TrayTheme.Text;
-        modeTextLabel.Font = TrayTheme.SectionLabel;
-        modeButtonsTable.BackColor = TrayTheme.Background;
-
-        cpuTempLabel.BackColor = TrayTheme.Background;
-        cpuTempLabel.ForeColor = TrayTheme.Text;
-        cpuTempLabel.Font = TrayTheme.Body; // Match buttons font
-
-        ApplyStatTheme(gpuPanel, gpuTable, gpuTitleLabel, gpuTempLabel);
-        ApplyStatTheme(fanPanel, fanTable, fanTitleLabel, fanValueLabel);
-        ApplyStatTheme(ramPanel, ramTable, ramTitleLabel, ramValueLabel);
-        ApplyStatTheme(batteryPanel, batteryTable, batteryTitleLabel, batteryValueLabel);
-
-        startupCheckBox.BackColor = TrayTheme.Background;
-        startupCheckBox.ForeColor = TrayTheme.Text;
-        startupCheckBox.Font = TrayTheme.Body;
-    }
-
-    private static void ApplyStatTheme(Panel panel, TableLayoutPanel table, Label titleLabel, Label valueLabel)
-    {
-        panel.BackColor = TrayTheme.Background;
-        table.BackColor = TrayTheme.Background;
-
-        titleLabel.BackColor = TrayTheme.Background;
-        titleLabel.ForeColor = TrayTheme.Text;
-        titleLabel.Font = TrayTheme.SectionLabel;
-
-        valueLabel.BackColor = TrayTheme.Background;
-        valueLabel.ForeColor = TrayTheme.Text;
-        valueLabel.Font = TrayTheme.Body; // Match buttons font
+        Invalidate(true);
     }
 
     private void BuildModeButtons()
     {
-        var profiles = PerformanceProfile.All;
-
-        _modeButtons.Clear();
-        modeButtonsTable.SuspendLayout();
-        foreach (var control in modeButtonsTable.Controls.Cast<Control>().ToArray())
-            control.Dispose();
-
-        modeButtonsTable.Controls.Clear();
-        var runtimeTable = new TableLayoutPanel
+        foreach (var profile in PerformanceProfile.All)
         {
-            ColumnCount = profiles.Count,
-            RowCount = 1,
-            Dock = DockStyle.Fill,
-            BackColor = TrayTheme.Background,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-        runtimeTable.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-        for (var i = 0; i < profiles.Count; i++)
-            runtimeTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / profiles.Count));
-
-        var scaledMargin = ScaleDpi(ModeButtonMargin);
-
-        for (var i = 0; i < profiles.Count; i++)
-        {
-            var profile = profiles[i];
-            var button = new ModeButton(profile.Kind, profile.Name, LoadModeButtonIcon(profile.Kind))
-            {
-                Margin = new Padding(
-                    i == 0 ? 0 : scaledMargin,
-                    scaledMargin,
-                    i == profiles.Count - 1 ? 0 : scaledMargin,
-                    scaledMargin)
-            };
-
+            var button = new ModeButton(profile.Kind, profile.Name, LoadModeButtonIcon(profile.Kind));
             button.Click += (_, _) =>
             {
                 HighlightModeButton(profile.Kind);
@@ -800,11 +241,8 @@ public sealed class SettingsForm : Form
             };
 
             _modeButtons.Add(button);
-            runtimeTable.Controls.Add(button, i, 0);
+            Controls.Add(button);
         }
-
-        modeButtonsTable.Controls.Add(runtimeTable);
-        modeButtonsTable.ResumeLayout();
     }
 
     private async void ConfigureStartupCheck()
@@ -824,28 +262,9 @@ public sealed class SettingsForm : Form
     private void WireEvents()
     {
         closeButton.Click += (_, _) => HideAll();
-
-        headerPanel.Paint += OnHeaderPaint;
-        gpuPanel.Paint += OnBorderPanelPaint;
-        fanPanel.Paint += OnBorderPanelPaint;
-        ramPanel.Paint += OnBorderPanelPaint;
-
-        // The whole row is one big click target, including the labels drawn on top of the panel.
-        foreach (var clickable in new Control[] { fanPanel, fanTable, fanTitleLabel, fanValueLabel })
-            clickable.Click += (_, _) => FanControlRequested?.Invoke(this, EventArgs.Empty);
-        batteryPanel.Paint += OnBorderPanelPaint;
-
-        headerPanel.MouseDown += OnDragStart;
-        headerPanel.MouseMove += OnDragMove;
-        headerPanel.MouseUp += OnDragEnd;
-        titleLabel.MouseDown += OnDragStart;
-        titleLabel.MouseMove += OnDragMove;
-        titleLabel.MouseUp += OnDragEnd;
-        MouseDown += OnDragStart;
-        MouseMove += OnDragMove;
-        MouseUp += OnDragEnd;
-
-        hotkeyButton.Click += (_, _) => BeginHotkeyCapture();
+        fanRow.Click += (_, _) => FanControlRequested?.Invoke(this, EventArgs.Empty);
+        hotkeyRow.Click += (_, _) => BeginHotkeyCapture();
+        WindowChrome.EnableDrag(this, this, titleLabel);
 
         _toolTip.OwnerDraw = true;
         _toolTip.Popup += OnToolTipPopup;
@@ -856,43 +275,10 @@ public sealed class SettingsForm : Form
         FormClosing += OnFormClosing;
     }
 
-    // Keep the hotkey button in sync with Settings.
+    // Keep the hotkey row in sync with Settings.
     public void RefreshSettingsView()
     {
         RefreshHotkeyText();
-    }
-
-    private void BuildHotkeySection()
-    {
-        hotkeyPanel.Dock = DockStyle.Top;
-        hotkeyPanel.AutoSize = true;
-        hotkeyPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        hotkeyPanel.WrapContents = true;
-        hotkeyPanel.Margin = new Padding(ScaleDpi(20), ScaleDpi(16), ScaleDpi(20), 0);
-        hotkeyPanel.Padding = Padding.Empty;
-        hotkeyPanel.BackColor = TrayTheme.Background;
-
-        hotkeyLabel.AutoSize = true;
-        hotkeyLabel.Margin = new Padding(0, ScaleDpi(8), ScaleDpi(8), 0);
-        hotkeyLabel.BackColor = TrayTheme.Background;
-        hotkeyLabel.ForeColor = TrayTheme.Text;
-        hotkeyLabel.Font = TrayTheme.Body;
-        hotkeyLabel.Text = "Mode key: Fn+F10 or";
-
-        hotkeyButton.FlatStyle = FlatStyle.Flat;
-        hotkeyButton.FlatAppearance.BorderColor = TrayTheme.ModeButtonBorder;
-        hotkeyButton.BackColor = TrayTheme.Surface;
-        hotkeyButton.ForeColor = TrayTheme.Text;
-        hotkeyButton.Font = TrayTheme.Body;
-        // Size to the text so long labels such as "Bellator key (Fn+F10)" are never clipped.
-        hotkeyButton.AutoSize = true;
-        hotkeyButton.Padding = new Padding(ScaleDpi(10), 0, ScaleDpi(10), 0);
-        hotkeyButton.Margin = Padding.Empty;
-        hotkeyButton.Cursor = Cursors.Hand;
-        hotkeyButton.TabStop = false;
-
-        hotkeyPanel.Controls.Add(hotkeyLabel);
-        hotkeyPanel.Controls.Add(hotkeyButton);
     }
 
     private void BeginHotkeyCapture()
@@ -932,27 +318,43 @@ public sealed class SettingsForm : Form
 
     private void RefreshHotkeyText()
     {
-        hotkeyButton.Text = _capturingHotkey
+        hotkeyRow.Value = _capturingHotkey
             ? "Press keys... (Esc to cancel)"
             : FormatHotkey(_settings.HotkeyModifiers, _settings.HotkeyKey);
     }
 
+    // Fn+F10 always works; a custom hotkey is an addition to it.
     private static string FormatHotkey(int modifiers, int key)
     {
+        if (key == 0xFF) return "Fn+F10";
+
         var parts = new List<string>();
         if ((modifiers & 0x0002) != 0) parts.Add("Ctrl");
         if ((modifiers & 0x0001) != 0) parts.Add("Alt");
         if ((modifiers & 0x0004) != 0) parts.Add("Shift");
-        parts.Add(key == 0xFF ? "Bellator key (Fn+F10)" : ((Keys)key).ToString());
-        return string.Join(" + ", parts);
+        parts.Add(((Keys)key).ToString());
+        return $"Fn+F10 or {string.Join(" + ", parts)}";
     }
 
-    private void OnStartupCheckChanged(object? sender, EventArgs e)
+    private async void OnStartupCheckChanged(object? sender, EventArgs e)
     {
         if (_startupCheckUpdating) return;
 
-        var ok = startupCheckBox.Checked ? StartupHelper.Enable() : StartupHelper.Disable();
-        if (ok) return;
+        // schtasks.exe is slow; run it off the UI thread and ignore clicks until it answers.
+        // Not Enabled = false: the greyed-out text would blink on every toggle.
+        var enable = startupCheckBox.Checked;
+        bool ok;
+        startupCheckBox.AutoCheck = false;
+        try
+        {
+            ok = await Task.Run(() => enable ? StartupHelper.Enable() : StartupHelper.Disable());
+        }
+        finally
+        {
+            startupCheckBox.AutoCheck = true;
+        }
+
+        if (ok || IsDisposed) return;
 
         _startupCheckUpdating = true;
         startupCheckBox.Checked = !startupCheckBox.Checked;
@@ -964,23 +366,6 @@ public sealed class SettingsForm : Form
             MessageBoxButtons.OK,
             MessageBoxIcon.Warning);
     }
-
-    private void OnHeaderPaint(object? sender, PaintEventArgs e)
-    {
-        if (sender is not Control control) return;
-
-        using var pen = new Pen(TrayTheme.Border, 1);
-        e.Graphics.DrawLine(pen, 0, control.Height - 1, control.Width, control.Height - 1);
-    }
-
-    private void OnBorderPanelPaint(object? sender, PaintEventArgs e)
-    {
-        if (sender is not Control control) return;
-
-        using var pen = new Pen(TrayTheme.Border, 1);
-        e.Graphics.DrawRectangle(pen, 0, 0, control.Width - 1, control.Height - 1);
-    }
-
 
     private Image? LoadModeButtonIcon(PowerModeKind kind)
     {
@@ -997,37 +382,6 @@ public sealed class SettingsForm : Form
         return ResourceImageHelper.Load(file);
     }
 
-    private static Image ScaleModeIcon(Image source, int size)
-    {
-        return ScaleImage(source, size, size);
-    }
-
-    private static Image ScaleImage(Image source, int width, int height)
-    {
-        var scaled = new Bitmap(width, height);
-        using var g = Graphics.FromImage(scaled);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.DrawImage(source, 0, 0, width, height);
-        return scaled;
-    }
-
-    private void OnDragStart(object? sender, MouseEventArgs e)
-    {
-        if (e.Button != MouseButtons.Left) return;
-        _dragging = true;
-        _dragStart = e.Location;
-    }
-
-    private void OnDragMove(object? sender, MouseEventArgs e)
-    {
-        if (!_dragging) return;
-        Left += e.X - _dragStart.X;
-        Top += e.Y - _dragStart.Y;
-    }
-
-    private void OnDragEnd(object? sender, MouseEventArgs e) => _dragging = false;
-
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -1037,10 +391,10 @@ public sealed class SettingsForm : Form
     }
 
     // Dark tooltip drawn by hand so it matches the dashboard. Width is capped so long text wraps.
-    private const int ToolTipMaxWidth = 480;
-    private const int ToolTipPadX = 20;
-    private const int ToolTipPadY = 16;
-    private const int ToolTipLineGap = 8;
+    private const int ToolTipMaxWidth = 240;
+    private const int ToolTipPadX = 10;
+    private const int ToolTipPadY = 8;
+    private const int ToolTipLineGap = 4;
     private const TextFormatFlags ToolTipTextFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
     private static void SplitToolTip(string? text, out string title, out string body)
@@ -1057,15 +411,15 @@ public sealed class SettingsForm : Form
 
         SplitToolTip(tip.GetToolTip(e.AssociatedControl), out var title, out var body);
 
-        var padX = ScaleDpi(ToolTipPadX);
-        var padY = ScaleDpi(ToolTipPadY);
-        var textLimit = new Size(ScaleDpi(ToolTipMaxWidth) - padX * 2, int.MaxValue);
+        var padX = S(ToolTipPadX);
+        var padY = S(ToolTipPadY);
+        var textLimit = new Size(S(ToolTipMaxWidth) - padX * 2, int.MaxValue);
 
         var titleSize = TextRenderer.MeasureText(title, TrayTheme.SectionLabel, textLimit, ToolTipTextFlags);
         var bodySize = body.Length == 0
             ? Size.Empty
             : TextRenderer.MeasureText(body, TrayTheme.Body, textLimit, ToolTipTextFlags);
-        var gap = body.Length == 0 ? 0 : ScaleDpi(ToolTipLineGap);
+        var gap = body.Length == 0 ? 0 : S(ToolTipLineGap);
 
         e.ToolTipSize = new Size(
             Math.Max(titleSize.Width, bodySize.Width) + padX * 2,
@@ -1076,14 +430,14 @@ public sealed class SettingsForm : Form
     {
         SplitToolTip(e.ToolTipText, out var title, out var body);
 
-        using (var background = new SolidBrush(TrayTheme.TooltipBackground))
+        using (var background = new SolidBrush(TrayTheme.Surface))
             e.Graphics.FillRectangle(background, e.Bounds);
 
-        using (var border = new Pen(TrayTheme.TooltipBorder))
+        using (var border = new Pen(TrayTheme.Border))
             e.Graphics.DrawRectangle(border, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
 
-        var padX = ScaleDpi(ToolTipPadX);
-        var padY = ScaleDpi(ToolTipPadY);
+        var padX = S(ToolTipPadX);
+        var padY = S(ToolTipPadY);
         var contentWidth = e.Bounds.Width - padX * 2;
         var textLimit = new Size(contentWidth, int.MaxValue);
 
@@ -1091,16 +445,16 @@ public sealed class SettingsForm : Form
         TextRenderer.DrawText(
             e.Graphics, title, TrayTheme.SectionLabel,
             new Rectangle(e.Bounds.X + padX, e.Bounds.Y + padY, contentWidth, titleHeight),
-            TrayTheme.TooltipTitle, ToolTipTextFlags);
+            TrayTheme.TextMuted, ToolTipTextFlags);
 
         if (body.Length == 0)
             return;
 
-        var bodyTop = e.Bounds.Y + padY + titleHeight + ScaleDpi(ToolTipLineGap);
+        var bodyTop = e.Bounds.Y + padY + titleHeight + S(ToolTipLineGap);
         TextRenderer.DrawText(
             e.Graphics, body, TrayTheme.Body,
             new Rectangle(e.Bounds.X + padX, bodyTop, contentWidth, e.Bounds.Bottom - padY - bodyTop),
-            TrayTheme.TooltipText, ToolTipTextFlags);
+            TrayTheme.Text, ToolTipTextFlags);
     }
 
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
@@ -1114,185 +468,95 @@ public sealed class SettingsForm : Form
     {
         foreach (var button in _modeButtons)
             button.Selected = button.Kind == mode;
+
+        var accent = TrayTheme.ModeAccent(mode);
+        ramCard.Bar.Accent = accent;
+        batteryCard.Bar.Accent = accent;
+        startupCheckBox.Accent = accent;
     }
 
-    private static string FormatTemp(float celsius) =>
-        celsius > 0f ? $"{celsius:0}°C" : "--";
-
-    private static string FormatCpuTemp(float celsius)
+    private static Label CardLabel(string text, Color color, ContentAlignment align) => new()
     {
-        if (celsius > 0f) return $"{celsius:0}°C";
-        return AdminHelper.IsRunningAsAdministrator() ? "--" : "N/A (run as admin)";
-    }
+        Text = text,
+        ForeColor = color,
+        TextAlign = align,
+        AutoSize = false,
+        UseMnemonic = false
+    };
 
-    private sealed class ModeButton : Button
+    // Name, large temperature colored by heat, then the fan speed.
+    private sealed class TempCard
     {
-        private int ScaleDpi(int value) => (int)Math.Round(value * DeviceDpi / 192.0);
+        private readonly Label _name;
+        private readonly Label _temp = CardLabel("--", TrayTheme.TextMuted, ContentAlignment.MiddleLeft);
+        private readonly Label _detail = CardLabel("", TrayTheme.TextMuted, ContentAlignment.MiddleLeft);
 
-        private int ScaledSelectedBorderWidth => ScaleDpi(4);
-        private int ScaledContentPaddingX => ScaleDpi(12);
-        private int ScaledContentPaddingY => ScaleDpi(1);
-        private int ScaledIconTextGap => ScaleDpi(6);
-
-        private bool _selected;
-        private readonly Color _borderColor;
-        private readonly Image? _icon;
-        private readonly string _label;
-
-        public PowerModeKind Kind { get; }
-
-        public bool Selected
+        public TempCard(string name)
         {
-            get => _selected;
-            set
-            {
-                if (_selected == value) return;
-                _selected = value;
-                Invalidate();
-            }
+            _name = CardLabel(name, TrayTheme.Text, ContentAlignment.MiddleLeft);
+            Panel.Controls.AddRange([_name, _temp, _detail]);
         }
 
-        public ModeButton(PowerModeKind kind, string label, Image? icon)
-        {
-            Kind = kind;
-            _borderColor = TrayTheme.ModeFill(kind);
-            _icon = icon;
-            _label = label;
+        public CardPanel Panel { get; } = new();
 
-            Text = label;
-            AccessibleName = label;
-            DoubleBuffered = true;
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = 0;
-            BackColor = TrayTheme.Surface;
-            ForeColor = TrayTheme.ModeForeColor(kind);
-            Font = TrayTheme.Body;
-            Cursor = Cursors.Hand;
-            TabStop = false;
-            Dock = DockStyle.Fill;
+        public void Update(float celsius, string detail)
+        {
+            _temp.Text = celsius > 0f ? $"{celsius:0}\u00B0C" : "--";
+            _temp.ForeColor = TrayTheme.TempColor(celsius);
+            _detail.Text = detail;
         }
 
-        protected override void Dispose(bool disposing)
+        public void Layout(Rectangle bounds)
         {
-            if (disposing)
-                _icon?.Dispose();
+            Panel.Bounds = bounds;
+            var owner = Panel.Parent ?? Panel;
+            int S(int logical) => TrayTheme.Scale(owner, logical);
 
-            base.Dispose(disposing);
-        }
-
-        protected override void OnPaint(PaintEventArgs pevent)
-        {
-            var rect = ClientRectangle;
-            var border = ScaledSelectedBorderWidth;
-            var radius = ScaleDpi(ModeButtonBorderRadius);
-            var borderDrawColor = _selected ? _borderColor : Color.Transparent;
-            var surfaceColor = Parent?.BackColor ?? TrayTheme.Background;
-            var contentRect = Rectangle.Inflate(rect, -border, -border);
-
-            using var pathSurface = GetRoundedPath(rect, radius + border);
-            using var pathFill = GetRoundedPath(contentRect, radius);
-            using var pathBorder = GetRoundedPath(contentRect, radius);
-            using var penSurface = new Pen(surfaceColor, border);
-            using var penBorder = new Pen(borderDrawColor, border) { Alignment = PenAlignment.Outset };
-            using var fillBrush = new SolidBrush(BackColor);
-
-            pevent.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Region = new Region(pathSurface);
-            pevent.Graphics.Clear(surfaceColor);
-            pevent.Graphics.FillPath(fillBrush, pathFill);
-            pevent.Graphics.DrawPath(penSurface, pathSurface);
-            pevent.Graphics.DrawPath(penBorder, pathBorder);
-
-            DrawContent(pevent.Graphics, contentRect);
-        }
-
-        private void DrawContent(Graphics graphics, Rectangle bounds)
-        {
-            var padX = ScaledContentPaddingX;
-            var padY = ScaledContentPaddingY;
-            var padded = new Rectangle(bounds.X + padX, bounds.Y + padY, bounds.Width - padX * 2, bounds.Height - padY * 2);
-            if (padded.Width <= 0 || padded.Height <= 0) return;
-
-            var textSize = TextRenderer.MeasureText(
-                graphics,
-                _label,
-                Font,
-                new Size(padded.Width, int.MaxValue),
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-
-            var iconWidth = ScaleDpi(40);
-            var iconHeight = ScaleDpi(40);
-            var totalHeight = (_icon is null ? 0 : iconHeight) + ScaledIconTextGap + textSize.Height;
-            var top = padded.Top + Math.Max(0, (padded.Height - totalHeight) / 2);
-
-            if (_icon is not null)
-            {
-                var iconX = padded.Left + Math.Max(0, (padded.Width - iconWidth) / 2);
-                using var attribs = new System.Drawing.Imaging.ImageAttributes();
-                var matrix = new System.Drawing.Imaging.ColorMatrix
-                {
-                    Matrix40 = ForeColor.R / 255f,
-                    Matrix41 = ForeColor.G / 255f,
-                    Matrix42 = ForeColor.B / 255f
-                };
-                attribs.SetColorMatrix(matrix, System.Drawing.Imaging.ColorMatrixFlag.Default, System.Drawing.Imaging.ColorAdjustType.Bitmap);
-
-                graphics.DrawImage(
-                    _icon,
-                    new Rectangle(iconX, top, iconWidth, iconHeight),
-                    0, 0, _icon.Width, _icon.Height,
-                    GraphicsUnit.Pixel,
-                    attribs);
-
-                top += iconHeight + ScaledIconTextGap;
-            }
-
-            var textRect = new Rectangle(padded.Left, top, padded.Width, textSize.Height);
-            TextRenderer.DrawText(
-                graphics,
-                _label,
-                Font,
-                textRect,
-                ForeColor,
-                TextFormatFlags.HorizontalCenter
-                | TextFormatFlags.VerticalCenter
-                | TextFormatFlags.SingleLine
-                | TextFormatFlags.EndEllipsis
-                | TextFormatFlags.NoPrefix
-                | TextFormatFlags.NoPadding);
-        }
-
-        private static GraphicsPath GetRoundedPath(Rectangle rect, int radius)
-        {
-            var path = new GraphicsPath();
-            if (radius <= 0)
-            {
-                path.AddRectangle(rect);
-                return path;
-            }
-
-            var curve = radius * 2f;
-            var arc = new RectangleF(rect.X, rect.Y, curve, curve);
-            path.AddArc(arc, 180, 90);
-            arc.X = rect.Right - curve;
-            path.AddArc(arc, 270, 90);
-            arc.Y = rect.Bottom - curve;
-            path.AddArc(arc, 0, 90);
-            arc.X = rect.X;
-            path.AddArc(arc, 90, 90);
-            path.CloseFigure();
-            return path;
+            var width = bounds.Width - S(12) * 2;
+            _name.Font = TrayTheme.UiFont(owner, 13, semibold: true);
+            _name.SetBounds(S(12), S(8), width, S(20));
+            _temp.Font = TrayTheme.UiFont(owner, 26, semibold: true);
+            _temp.SetBounds(S(10), S(28), width, S(36));
+            _detail.Font = TrayTheme.UiFont(owner, 12);
+            _detail.SetBounds(S(12), S(65), width, S(18));
         }
     }
 
-    private static Region RoundedRegion(int w, int h, int radius)
+    // Name and value on one line, a thin percentage bar below.
+    private sealed class UsageCard
     {
-        var path = new GraphicsPath();
-        path.AddArc(0, 0, radius * 2, radius * 2, 180, 90);
-        path.AddArc(w - radius * 2, 0, radius * 2, radius * 2, 270, 90);
-        path.AddArc(w - radius * 2, h - radius * 2, radius * 2, radius * 2, 0, 90);
-        path.AddArc(0, h - radius * 2, radius * 2, radius * 2, 90, 90);
-        path.CloseFigure();
-        return new Region(path);
+        private readonly Label _name;
+        private readonly Label _value = CardLabel("--", TrayTheme.TextMuted, ContentAlignment.MiddleRight);
+
+        public UsageCard(string name)
+        {
+            _name = CardLabel(name, TrayTheme.Text, ContentAlignment.MiddleLeft);
+            Panel.Controls.AddRange([_name, _value, Bar]);
+        }
+
+        public CardPanel Panel { get; } = new();
+        public ThinProgressBar Bar { get; } = new();
+        public IEnumerable<Control> Parts => [Panel, _name, _value, Bar];
+
+        public void Update(string value, float percent)
+        {
+            _value.Text = value;
+            Bar.Percent = percent;
+        }
+
+        public void Layout(Rectangle bounds)
+        {
+            Panel.Bounds = bounds;
+            var owner = Panel.Parent ?? Panel;
+            int S(int logical) => TrayTheme.Scale(owner, logical);
+
+            var width = bounds.Width - S(12) * 2;
+            var nameWidth = S(60);
+            _name.Font = TrayTheme.UiFont(owner, 13, semibold: true);
+            _name.SetBounds(S(12), S(9), nameWidth, S(20));
+            _value.Font = TrayTheme.UiFont(owner, 12);
+            _value.SetBounds(S(12) + nameWidth, S(9), width - nameWidth, S(20));
+            Bar.SetBounds(S(12), S(37), width, S(5));
+        }
     }
 }

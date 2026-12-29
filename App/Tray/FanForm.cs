@@ -7,24 +7,24 @@ namespace BHelper.App.Tray;
 internal sealed class FanForm : Form
 {
     private const int FormWidth = 380;
-    private const int Pad = 20;
+    private const int Pad = 16;
+    private const int Gap = 8;
+    private const int HeaderH = 48;
 
-    private readonly Panel _header = new();
-    private readonly Label _title = new();
-    private readonly Button _closeButton = new();
-    private readonly Label _modeLabel = new();
-    private readonly CheckBox _limitCheck = new();
+    private readonly Label _title = new() { Text = "Fan control", TextAlign = ContentAlignment.MiddleLeft };
+    private readonly CloseButton _closeButton = new();
+    private readonly Label _modeLabel = new() { ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleRight };
+    private readonly CardPanel _limitCard = new();
+    private readonly ToggleSwitch _limitCheck = new() { Text = "Limit max fan speed" };
     private readonly FanBlock _cpuGpu = new("CPU / GPU fan");
     private readonly FanBlock _sys = new("System fan");
-    private readonly Label _note = new();
-    private readonly Button _applyButton = new();
-    private readonly Button _autoButton = new();
-    private readonly FlowLayoutPanel _body = new();
+    private readonly Label _note = new() { ForeColor = TrayTheme.TextMuted };
+    private readonly Label _status = new() { ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly ActionButton _applyButton = new() { Text = "Apply" };
+    private readonly ActionButton _autoButton = new() { Text = "Reset to auto" };
 
     private PowerModeKind _mode = PowerModeKind.Balanced;
     private bool _binding;
-    private bool _dragging;
-    private Point _dragStart;
 
     public sealed record FanApplyRequest(bool Enabled, int CpuGpuValue, int SysValue);
 
@@ -32,142 +32,102 @@ internal sealed class FanForm : Form
 
     public FanForm()
     {
+        SuspendLayout();
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         BackColor = TrayTheme.Background;
         ForeColor = TrayTheme.Text;
-        Font = TrayTheme.Body;
+        DoubleBuffered = true;
         Icon = AppIconHelper.CreateTrayIcon();
 
-        BuildLayout();
+        _note.Text = "This is a ceiling, not a fixed speed. Lower is quieter but hotter.";
+
+        _limitCard.Controls.Add(_limitCheck);
+        Controls.AddRange(
+            [_limitCard, _cpuGpu.Panel, _sys.Panel, _note, _status, _applyButton, _autoButton, _title, _modeLabel, _closeButton]);
+
+        LayoutControls();
+        ResumeLayout(false);
         WireEvents();
-        Paint += (_, e) =>
-        {
-            using var pen = new Pen(TrayTheme.ModeButtonBorder);
-            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-        };
     }
 
-    private int S(int logical) => (int)Math.Round(logical * DeviceDpi / 96.0);
+    private int S(int logical) => TrayTheme.Scale(this, logical);
 
-    private void BuildLayout()
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        WindowChrome.ApplyRoundedCorners(this);
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+
+        if (IsHandleCreated && ClientSize.Width > 0 && ClientSize.Height > 0)
+            WindowChrome.ApplyRoundedCorners(this);
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        LayoutControls();
+    }
+
+    private void LayoutControls()
     {
         SuspendLayout();
 
-        // Header: title, drag area and close button.
-        _header.Dock = DockStyle.Top;
-        _header.Height = S(44);
-        _header.BackColor = TrayTheme.Background;
-        _header.Padding = new Padding(S(Pad), 0, S(8), 0);
+        var left = S(Pad);
+        var width = S(FormWidth) - left * 2;
+        var gap = S(Gap);
+        var closeSize = S(32);
+        var bodyFont = TrayTheme.UiFont(this, 13);
+        var smallFont = TrayTheme.UiFont(this, 12);
 
-        _title.Text = "Fan control";
-        _title.Font = TrayTheme.Title;
-        _title.ForeColor = TrayTheme.Text;
-        _title.Dock = DockStyle.Fill;
-        _title.TextAlign = ContentAlignment.MiddleLeft;
+        _title.Font = TrayTheme.UiFont(this, 16, semibold: true);
+        _title.SetBounds(left, 0, S(150), S(HeaderH));
+        _closeButton.SetBounds(left + width - closeSize + S(6), (S(HeaderH) - closeSize) / 2, closeSize, closeSize);
+        _modeLabel.Font = smallFont;
+        _modeLabel.SetBounds(_title.Right, 0, _closeButton.Left - _title.Right - S(4), S(HeaderH));
 
-        _closeButton.Dock = DockStyle.Right;
-        _closeButton.Width = S(40);
-        _closeButton.FlatStyle = FlatStyle.Flat;
-        _closeButton.FlatAppearance.BorderSize = 0;
-        _closeButton.FlatAppearance.MouseOverBackColor = TrayTheme.Surface;
-        _closeButton.FlatAppearance.MouseDownBackColor = TrayTheme.Surface;
-        _closeButton.BackColor = TrayTheme.Background;
-        _closeButton.Cursor = Cursors.Hand;
-        _closeButton.TabStop = false;
-        _closeButton.Image = ResourceImageHelper.LoadTinted("cross-23.png", TrayTheme.Text);
-        _closeButton.ImageAlign = ContentAlignment.MiddleCenter;
+        var top = S(HeaderH);
+        var inset = S(4);
+        _limitCard.SetBounds(left, top, width, S(46));
+        _limitCheck.Font = bodyFont;
+        _limitCheck.SetBounds(inset, inset, width - inset * 2, S(46) - inset * 2);
+        top += _limitCard.Height + gap;
 
-        _header.Controls.Add(_title);
-        _header.Controls.Add(_closeButton);
-
-        // Body: stacked blocks.
-        _body.Dock = DockStyle.Top;
-        _body.FlowDirection = FlowDirection.TopDown;
-        _body.WrapContents = false;
-        _body.AutoSize = true;
-        _body.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        _body.Padding = new Padding(S(Pad), S(4), S(Pad), S(Pad));
-        _body.BackColor = TrayTheme.Background;
-
-        var contentWidth = S(FormWidth - Pad * 2);
-
-        _modeLabel.AutoSize = false;
-        _modeLabel.Width = contentWidth;
-        _modeLabel.Height = S(22);
-        _modeLabel.ForeColor = TrayTheme.TooltipTitle;
-        _modeLabel.Margin = new Padding(0, 0, 0, S(6));
-
-        _limitCheck.Text = "Limit max fan speed";
-        _limitCheck.AutoSize = false;
-        _limitCheck.Width = contentWidth;
-        _limitCheck.Height = S(28);
-        _limitCheck.ForeColor = TrayTheme.Text;
-        _limitCheck.BackColor = TrayTheme.Background;
-        _limitCheck.Margin = new Padding(0, 0, 0, S(10));
-
-        _cpuGpu.Setup(contentWidth, this);
-        _sys.Setup(contentWidth, this);
-
-        _note.AutoSize = false;
-        _note.Width = contentWidth;
-        _note.Height = S(76);
-        _note.ForeColor = TrayTheme.TooltipTitle;
-        _note.Text = "The limit is a ceiling, not a fixed speed: the fan runs at its normal speed and is only held back "
-                     + "when it wants to go faster (heavy load). Off means Auto. A lower limit is quieter but hotter. "
-                     + "Each mode has its own allowed range; a quieter mode allows a lower ceiling.";
-        _note.Margin = new Padding(0, S(2), 0, S(10));
-
-        var buttons = new FlowLayoutPanel
+        foreach (var block in new[] { _cpuGpu, _sys })
         {
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = false,
-            Margin = Padding.Empty,
-            BackColor = TrayTheme.Background
-        };
-        StyleButton(_applyButton, "Apply");
-        StyleButton(_autoButton, "Reset to auto");
-        buttons.Controls.Add(_applyButton);
-        buttons.Controls.Add(_autoButton);
+            block.Layout(new Rectangle(left, top, width, S(124)), this);
+            top += block.Panel.Height + gap;
+        }
 
-        _body.Controls.Add(_modeLabel);
-        _body.Controls.Add(_limitCheck);
-        _body.Controls.Add(_cpuGpu.Panel);
-        _body.Controls.Add(_sys.Panel);
-        _body.Controls.Add(_note);
-        _body.Controls.Add(buttons);
+        _note.Font = smallFont;
+        var noteHeight = TextRenderer.MeasureText(
+            _note.Text, smallFont, new Size(width - S(6), int.MaxValue), TextFormatFlags.WordBreak).Height;
+        _note.SetBounds(left, top + S(4), width, noteHeight + S(4));
+        _status.Font = smallFont;
+        _status.SetBounds(left, _note.Bottom, width, S(20));
+        top = _status.Bottom + S(8);
 
-        Controls.Add(_body);
-        Controls.Add(_header);
+        var half = (width - gap) / 2;
+        _applyButton.Font = bodyFont;
+        _applyButton.SetBounds(left, top, half, S(34));
+        _autoButton.Font = bodyFont;
+        _autoButton.SetBounds(left + width - half, top, half, S(34));
 
-        ClientSize = new Size(S(FormWidth), S(400));
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        MinimumSize = new Size(S(FormWidth), 0);
-        ResumeLayout(true);
-    }
-
-    private void StyleButton(Button button, string text)
-    {
-        button.Text = text;
-        button.AutoSize = false;
-        button.Size = new Size(S(120), S(32));
-        button.Margin = new Padding(0, 0, S(10), 0);
-        button.FlatStyle = FlatStyle.Flat;
-        button.FlatAppearance.BorderColor = TrayTheme.ModeButtonBorder;
-        button.FlatAppearance.MouseOverBackColor = TrayTheme.Surface;
-        button.BackColor = TrayTheme.Background;
-        button.ForeColor = TrayTheme.Text;
-        button.Cursor = Cursors.Hand;
-        button.TabStop = false;
+        ClientSize = new Size(S(FormWidth), _applyButton.Bottom + S(Pad));
+        ResumeLayout(false);
+        Invalidate(true);
     }
 
     private void WireEvents()
     {
         _closeButton.Click += (_, _) => Hide();
+        WindowChrome.EnableDrag(this, this, _title, _modeLabel);
 
         // Keep the window alive so the next open is instant, like the dashboard.
         FormClosing += (_, e) =>
@@ -176,23 +136,6 @@ internal sealed class FanForm : Form
             e.Cancel = true;
             Hide();
         };
-
-        foreach (var control in new Control[] { _header, _title })
-        {
-            control.MouseDown += (_, e) =>
-            {
-                if (e.Button != MouseButtons.Left) return;
-                _dragging = true;
-                _dragStart = e.Location;
-            };
-            control.MouseMove += (_, e) =>
-            {
-                if (!_dragging) return;
-                Left += e.X - _dragStart.X;
-                Top += e.Y - _dragStart.Y;
-            };
-            control.MouseUp += (_, _) => _dragging = false;
-        }
 
         _limitCheck.CheckedChanged += (_, _) =>
         {
@@ -203,14 +146,35 @@ internal sealed class FanForm : Form
         _cpuGpu.Slider.ValueChanged += (_, _) => _cpuGpu.RefreshValueText(_mode, FanKind.CpuGpu);
         _sys.Slider.ValueChanged += (_, _) => _sys.RefreshValueText(_mode, FanKind.Sys);
 
-        _applyButton.Click += (_, _) =>
-            ApplyRequested?.Invoke(this, new FanApplyRequest(_limitCheck.Checked, _cpuGpu.Slider.Value, _sys.Slider.Value));
+        _applyButton.Click += (_, _) => RequestApply(_limitCheck.Checked);
 
         _autoButton.Click += (_, _) =>
         {
             _limitCheck.Checked = false;
-            ApplyRequested?.Invoke(this, new FanApplyRequest(false, _cpuGpu.Slider.Value, _sys.Slider.Value));
+            RequestApply(false);
         };
+    }
+
+    // The buttons stay off until ShowApplyResult, so commands cannot overlap.
+    private void RequestApply(bool enabled)
+    {
+        _applyButton.Enabled = false;
+        _autoButton.Enabled = false;
+        SetStatus("Applying...", TrayTheme.TextMuted);
+        ApplyRequested?.Invoke(this, new FanApplyRequest(enabled, _cpuGpu.Slider.Value, _sys.Slider.Value));
+    }
+
+    public void ShowApplyResult(string message, bool ok)
+    {
+        _applyButton.Enabled = true;
+        _autoButton.Enabled = true;
+        SetStatus(message, ok ? TrayTheme.Success : TrayTheme.Danger);
+    }
+
+    private void SetStatus(string text, Color color)
+    {
+        _status.ForeColor = color;
+        _status.Text = text;
     }
 
     // Sets ranges for the mode and shows the saved values.
@@ -229,7 +193,14 @@ internal sealed class FanForm : Form
 
         _limitCheck.Checked = enabled;
         UpdateEnabledState();
+        SetStatus(string.Empty, TrayTheme.TextMuted);
         _binding = false;
+
+        var accent = TrayTheme.ModeAccent(mode);
+        _limitCheck.Accent = accent;
+        _cpuGpu.Slider.Accent = accent;
+        _sys.Slider.Accent = accent;
+        _applyButton.Accent = accent;
     }
 
     public PowerModeKind BoundMode => _mode;
@@ -246,62 +217,46 @@ internal sealed class FanForm : Form
         _sys.Slider.Enabled = _limitCheck.Checked;
     }
 
-    // One fan: title with the chosen cap, a slider, then the live RPM and the allowed range.
+    // One fan: title with the chosen cap, a slider, then the allowed range and the live RPM.
     private sealed class FanBlock
     {
-        private readonly string _name;
-        private readonly Label _caption = new();
-        private readonly Label _value = new();
-        private readonly Label _rangeMin = new();
-        private readonly Label _rangeMax = new();
+        private readonly Label _caption;
+        private readonly Label _value = new() { ForeColor = TrayTheme.Text, TextAlign = ContentAlignment.MiddleRight };
+        private readonly Label _rangeMin = new() { ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleLeft };
+        private readonly Label _rangeMax = new() { ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleRight };
 
-        public FanBlock(string name) => _name = name;
-
-        public Panel Panel { get; } = new();
-        public DarkSlider Slider { get; } = new();
-        public Label Now { get; } = new();
-
-        public void Setup(int width, FanForm owner)
+        public FanBlock(string name)
         {
-            var rowHeight = owner.S(22);
+            _caption = new Label { Text = name, ForeColor = TrayTheme.Text, TextAlign = ContentAlignment.MiddleLeft };
+            Panel.Controls.AddRange([_caption, _value, Slider, _rangeMin, _rangeMax, Now]);
+        }
 
-            Panel.Width = width;
-            Panel.Height = owner.S(110);
-            Panel.Margin = new Padding(0, 0, 0, owner.S(8));
-            Panel.BackColor = TrayTheme.Background;
+        public CardPanel Panel { get; } = new();
+        public DarkSlider Slider { get; } = new();
+        public Label Now { get; } = new() { Text = "Running: -- RPM", ForeColor = TrayTheme.TextMuted, TextAlign = ContentAlignment.MiddleLeft };
 
-            _caption.Text = _name;
-            _caption.Font = TrayTheme.SectionLabel;
-            _caption.ForeColor = TrayTheme.Text;
-            _caption.SetBounds(0, 0, width / 2, rowHeight);
+        public void Layout(Rectangle bounds, FanForm owner)
+        {
+            Panel.Bounds = bounds;
 
-            _value.TextAlign = ContentAlignment.MiddleRight;
-            _value.ForeColor = TrayTheme.Text;
-            _value.SetBounds(width / 2, 0, width - width / 2, rowHeight);
+            var x = owner.S(12);
+            var width = bounds.Width - x * 2;
+            var half = width / 2;
+            var row = owner.S(20);
 
-            Slider.SetBounds(0, rowHeight + owner.S(2), width, owner.S(28));
+            _caption.Font = TrayTheme.UiFont(owner, 13, semibold: true);
+            _caption.SetBounds(x, owner.S(10), half, row);
+            _value.Font = TrayTheme.UiFont(owner, 13);
+            _value.SetBounds(x + half, owner.S(10), width - half, row);
+
+            Slider.SetBounds(x, owner.S(34), width, owner.S(28));
 
             // The allowed range sits under the two ends of the slider, so the slider is its own scale.
-            var scaleTop = rowHeight + owner.S(30);
-            _rangeMin.TextAlign = ContentAlignment.MiddleLeft;
-            _rangeMin.ForeColor = TrayTheme.TooltipTitle;
-            _rangeMin.SetBounds(0, scaleTop, width / 2, rowHeight);
-
-            _rangeMax.TextAlign = ContentAlignment.MiddleRight;
-            _rangeMax.ForeColor = TrayTheme.TooltipTitle;
-            _rangeMax.SetBounds(width / 2, scaleTop, width - width / 2, rowHeight);
-
-            Now.ForeColor = TrayTheme.Text;
-            Now.Text = "Running: -- RPM";
-            Now.SetBounds(0, scaleTop + rowHeight + owner.S(4), width, rowHeight);
-
-            foreach (var label in new[] { _caption, _value, Now, _rangeMin, _rangeMax })
-            {
-                label.AutoSize = false;
-                label.BackColor = TrayTheme.Background;
-            }
-
-            Panel.Controls.AddRange([_caption, _value, Slider, _rangeMin, _rangeMax, Now]);
+            _rangeMin.SetBounds(x, owner.S(62), half, row);
+            _rangeMax.SetBounds(x + half, owner.S(62), width - half, row);
+            Now.SetBounds(x, owner.S(92), width, row);
+            foreach (var label in new[] { _rangeMin, _rangeMax, Now })
+                label.Font = TrayTheme.UiFont(owner, 12);
         }
 
         public void RefreshValueText(PowerModeKind mode, FanKind fan)
