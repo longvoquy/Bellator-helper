@@ -1,44 +1,44 @@
-# BHelper — Roadmap cải tiến
+# BHelper: improvement roadmap
 
-> Đánh dấu `[x]` khi xong, `[ ]` khi chưa làm. Cập nhật file này khi hoàn thành hoặc đổi kế hoạch.
-> Quy tắc layer và checklist thêm tính năng: xem [PROJECT_SPEC.md](PROJECT_SPEC.md).
-> "Đã code" nghĩa là đã sửa code và build sạch (0 warning, 0 error). Chưa chạy thử trên máy thật.
+> `[x]` means done, `[ ]` not started, `[~]` partly done or dropped. Update this file when something is finished or the plan changes.
+> Layer rules and the checklist for adding a feature: see [PROJECT_SPEC.md](PROJECT_SPEC.md).
+> "Coded" means the code is written and builds cleanly (0 warnings, 0 errors). It has not been tried on a real machine.
 
-## Nên làm trước (nhanh, ít rủi ro)
+## Do first (quick, low risk)
 
-- [x] **1. Sửa tài liệu cho khớp code**
-  - [x] `PROJECT_SPEC.md`: `PowerMode` đã gọi WMI Bellator, không còn là stub
-  - [x] `PROJECT_SPEC.md` + `AGENTS.md`: `RamMonitor` / `FanMonitor` đã wire vào Tray
-  - [x] `docs/structure.json` cập nhật theo trạng thái thật
-- [x] **2. Hiển thị RAM** (đã code)
-  - [x] Wire `RamMonitor` vào `TrayApp`
-  - [x] Thêm `RamUsagePercent` vào `HardwareSnapshot`
-  - [x] Hiển thị RAM trong `SettingsForm` (dòng RAM dưới GPU)
-- [x] **3. Đổi mode theo nguồn điện** (đã code)
-  - [x] Logic `IsOnAcPower()` trong `PowerMode`, lắng nghe `SystemEvents.PowerModeChanged` trong `TrayApp`
-  - [x] Ghi nhớ mode riêng cho AC và pin (`AcPowerMode`, `BatteryPowerMode` trong `Settings.cs`), cập nhật khi người dùng chọn mode
-  - [x] Không còn toggle bật/tắt: tính năng luôn bật
-  - [x] Đổi mode nền không ghi đè `DefaultPowerMode`
-- [x] **4. Phím tắt đổi mode** (đã code)
-  - [x] Hotkey toàn cục qua `GlobalHotkeyWindow`, mặc định Ctrl+Alt+P, vòng qua các mode
-  - [x] Cấu hình qua `HotkeyModifiers` / `HotkeyKey` trong `settings.json`, và nút đổi phím trong dashboard
-  - [x] Phím Bellator (Fn+F10) nghe qua WMI `HID_EVENT20`, xem `UPGRADES.md` mục C2
-- [x] **5. Hoàn tất kiểm tra cập nhật** (đã code)
-  - [x] Menu tray "Check for updates" dùng `UpdateChecker`
-  - [x] Có bản mới thì hỏi mở trang release, đã là bản mới nhất thì báo
+- [x] **1. Make the docs match the code**
+  - [x] `PROJECT_SPEC.md`: `PowerMode` calls Bellator WMI and is no longer a stub
+  - [x] `PROJECT_SPEC.md` + `AGENTS.md`: `RamMonitor` / `FanMonitor` are wired into the tray app
+  - [x] `docs/structure.json` reflects the actual status
+- [x] **2. Show RAM** (coded)
+  - [x] Wire `RamMonitor` into `TrayApp`
+  - [x] Add `RamUsagePercent` to `HardwareSnapshot`
+  - [x] Show RAM in `SettingsForm` (RAM row below GPU)
+- [x] **3. Switch mode by power source** (coded)
+  - [x] `IsOnAcPower()` logic in `PowerMode`; `TrayApp` listens to `SystemEvents.PowerModeChanged`
+  - [x] Remember separate modes for AC and battery (`AcPowerMode`, `BatteryPowerMode` in `Settings.cs`), updated when the user picks a mode
+  - [x] No on/off toggle any more: the feature is always on
+  - [x] Background mode changes do not overwrite `DefaultPowerMode`
+- [x] **4. Mode hotkey** (coded)
+  - [x] Global hotkey through `GlobalHotkeyWindow`, default Ctrl+Alt+P, cycles through the modes
+  - [x] Configurable with `HotkeyModifiers` / `HotkeyKey` in `settings.json`, and with the hotkey button in the dashboard
+  - [x] The Bellator key (Fn+F10) is received through WMI `HID_EVENT20`, see `UPGRADES.md` section C2
+- [x] **5. Finish the update check** (coded)
+  - [x] "Check for updates" in the tray menu uses `UpdateChecker`
+  - [x] When a new version exists, offer to open the release page; otherwise say the app is up to date
 
-## Nên làm sau (cần thêm thông tin từ máy)
+## Do later (needs more information from the machine)
 
-- [~] **6. Sparkline lịch sử nhiệt độ** (đã làm rồi gỡ bỏ)
-  - [x] Đã thử: ring buffer + panel sparkline. Bỏ vì trùng thông tin với số hiện trên dashboard, hai đường gần như chồng nhau
-- [x] **7. Thông tin pin** (đã code)
-  - [x] `BatteryMonitor`: phần trăm và nguồn qua `Win32_Battery`; sức khỏe và chu kỳ qua IOCTL driver pin (`BatteryInfoReader`)
-  - [x] Hiển thị ở hàng "Battery" trong `SettingsForm` (bỏ khỏi menu tray từ v1.3.0)
-- [x] **9. Ghi log power ra file** (đã code)
-  - [x] `PowerDebugLog` ghi `logs/power_debug.txt` trong `%APPDATA%\BHelper`
-  - [x] Mặc định tắt, bật bằng `EnablePowerDebugLog` trong `settings.json`
+- [~] **6. Temperature history sparkline** (built, then removed)
+  - [x] Tried a ring buffer and a sparkline panel. Dropped because it repeated the numbers already on the dashboard and the two lines almost overlapped
+- [x] **7. Battery information** (coded)
+  - [x] `BatteryMonitor`: percentage and power source through `Win32_Battery`; health and cycles through the battery driver IOCTL (`BatteryInfoReader`)
+  - [x] Shown in the "Battery" row of `SettingsForm` (removed from the tray menu in v1.3.0)
+- [x] **9. Power log file** (coded)
+  - [x] `PowerDebugLog` writes `logs/power_debug.txt` in `%APPDATA%\BHelper`
+  - [x] Off by default, enabled with `EnablePowerDebugLog` in `settings.json`
 
-## Chưa làm (source hãng đã có method WMI, xem `UPGRADES.md` mục E)
+## Not done (the vendor source already has the WMI methods, see `UPGRADES.md` section E)
 
-- [~] **10. Điều khiển quạt** (max fan) — phần nền và UI đã code, chưa test trên máy. Xem `UPGRADES.md` mục E1
-- [ ] **11. Chuyển GPU mode** (hybrid / discrete) — method `GPUMode`
+- [~] **10. Fan control** (max fan): groundwork and UI are coded, not tested on the machine. See `UPGRADES.md` section E1
+- [ ] **11. GPU mode switching** (hybrid / discrete): `GPUMode` method

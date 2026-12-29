@@ -1,3 +1,5 @@
+> **Archived.** Outdated planning notes kept for history (in Vietnamese). They do not match the current code; see [AGENTS.md](../../AGENTS.md) and [PROJECT_SPEC.md](../PROJECT_SPEC.md).
+
 Đây là plan chi tiết để Agent (Claude Code) có thể chạy và build repo từ đầu:
 
 ---

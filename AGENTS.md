@@ -1,77 +1,76 @@
-# BHelper — Hướng dẫn cho AI / Agent
+# BHelper: guide for AI agents
 
-Đọc file này **trước** khi sửa code. Chi tiết đầy đủ nằm trong [`docs/`](docs/).
+Read this file **before** changing code. Full details are in [`docs/`](docs/).
 
-**Cursor:** rule tự áp dụng trong [`.cursor/rules/`](.cursor/rules/) (`bhelper.mdc` mọi chat; `bhelper-hardware.mdc` khi mở file `App/Hardware/`).
+## Project goal
 
-## Mục tiêu dự án
+A lightweight **system tray** app (WinForms, .NET 10) that replaces Bellator Control Center on **Bellator / Lecoo Fighter N176B** laptops (and similar). Display name: **Bellator Helper** / **B-helper**. Windows 10/11 only.
 
-Ứng dụng **system tray** nhẹ (WinForms, .NET 10) thay Bellator Control Center trên laptop **Bellator / Lecoo Fighter N176B** (và tương tự). Hiển thị: **Bellator Helper** / **B-helper**. Chỉ Windows 10/11.
+## Required reading
 
-## Tài liệu bắt buộc
-
-| File | Mục đích |
-|------|----------|
-| [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) | Đặc tả kiến trúc, quy tắc đặt code, trạng thái từng module |
-| [docs/structure.json](docs/structure.json) | Cấu trúc máy đọc được (JSON) cho tool tự động |
+| File | Purpose |
+|------|---------|
+| [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) | Architecture, where code belongs, status of each module |
+| [docs/structure.json](docs/structure.json) | Machine-readable structure (JSON) for tools |
 | [README.md](README.md) | Build, publish, `--debug` |
 
-## Quy tắc ngắn (không vi phạm)
+## Short rules (do not break)
 
-1. **Một nguồn sensor:** Mọi đọc LibreHardwareMonitor qua `HardwareMonitorHost` + `SensorReader` — không tạo `Computer` mới ở class khác.
-2. **Monitor mới:** Kế thừa `PollingMonitorBase`, đặt trong `App/Hardware/`, expose property + event `Updated`.
-3. **UI tray:** Chỉ trong `App/Tray/` — không nhét WinForms vào `Hardware/` hay `Power/`.
-4. **Power mode:** Logic trong `App/Power/PowerMode.cs` — UI chỉ gọi `PowerMode.SetMode`.
-5. **Settings / registry:** Chỉ `App/Utils/`.
-6. **Không** thêm package hoặc framework mới trừ khi user yêu cầu.
-7. **Không** copy logic ASUS/G-Helper — chỉ tham khảo pattern tổ chức thư mục.
-8. **Được phép** chạy `dotnet build` / compile để kiểm tra code (AI có thể build; user vẫn có thể build lại khi cần).
-9. **Console/log:** Không dùng emoji/icon trong `Console.WriteLine`.
-10. **Phạm vi thay đổi:** Sửa đúng layer; không refactor lan man file không liên quan task.
-11. **Build khi app đang chạy:** Trước khi `dotnet build` hoặc chạy thử, kiểm tra `BHelper.exe` có đang chạy không. Nếu có thì thử tắt (`Stop-Process -Name BHelper -Force`) rồi mới build. Bản chạy bằng Administrator thường không tắt được từ shell không elevate (báo "Access is denied"). Khi đó đừng tự nâng quyền, mà báo user đóng app thủ công rồi build lại.
+1. **One sensor source:** all LibreHardwareMonitor reads go through `HardwareMonitorHost` + `SensorReader`. Never create a `Computer` in another class.
+2. **New monitors:** inherit `PollingMonitorBase`, live in `App/Hardware/`, expose properties and the `Updated` event.
+3. **Tray UI:** only in `App/Tray/`. No WinForms in `Hardware/` or `Power/`. Update controls from background events through `SynchronizationContext.Post`, and extend `SettingsForm` instead of adding a `PopupForm`.
+4. **Power modes:** logic lives in `App/Power/PowerMode.cs`. The UI only calls `PowerMode.SetMode`.
+5. **Settings / registry:** only in `App/Utils/`.
+6. **Do not** add packages or frameworks unless the user asks.
+7. **Do not** copy ASUS/G-Helper logic. Use it only as a reference for folder organization.
+8. **Allowed:** running `dotnet build` / compiling to check code (the AI may build; the user can still rebuild when needed).
+9. **Console/log:** no emoji or icons in `Console.WriteLine`.
+10. **Scope of changes:** edit the right layer; do not refactor files unrelated to the task.
+11. **Building while the app is running:** before `dotnet build` or a test run, check whether `BHelper.exe` is running. If it is, try to stop it (`Stop-Process -Name BHelper -Force`), then build. An instance running as Administrator usually cannot be stopped from a non-elevated shell ("Access is denied"). In that case do not elevate yourself; ask the user to close the app, then build again.
+12. **Language:** write docs, code comments, commit messages and release notes in English. In chat, reply in the language the user writes in.
 
-## Skill (`.claude/skills/`)
+## Skills (`.claude/skills/`)
 
-Có sẵn bộ skill (using-superpowers, brainstorming, writing-plans, systematic-debugging, verification-before-completion, karpathy-guidelines, v.v.). Gọi skill phù hợp qua Skill tool **trước** khi làm, không chờ user nhắc tên.
+A set of skills is available (using-superpowers, brainstorming, writing-plans, systematic-debugging, verification-before-completion, karpathy-guidelines, etc.). Invoke the matching skill with the Skill tool **before** starting, without waiting for the user to name it.
 
-- Task mới lớn / nhiều bước: `brainstorming` → `writing-plans`.
-- Bug, hành vi lạ (đặc biệt lag UI, WMI, sensor): `systematic-debugging` trước khi đề xuất fix.
-- Viết / sửa code: áp dụng `karpathy-guidelines` (thay đổi tối thiểu, đúng layer, nêu giả định).
-- Trước khi báo "xong": `verification-before-completion`.
-- Task không khớp skill nào thì làm bình thường, không ép dùng.
+- Large or multi-step new task: `brainstorming` → `writing-plans`.
+- Bugs and odd behavior (especially UI lag, WMI, sensors): `systematic-debugging` before proposing a fix.
+- Writing or editing code: apply `karpathy-guidelines` (minimal change, right layer, state assumptions).
+- Before saying "done": `verification-before-completion`.
+- If no skill fits the task, work normally; do not force one.
 
-**Ưu tiên khi xung đột:** quy tắc ngắn ở trên thắng skill. Cụ thể:
+**Priority on conflict:** the short rules above win over skills. Specifically:
 
-- Repo **không có project test**. Bước "build để verify" của `verification-before-completion` được thực hiện bằng `dotnet build BHelper.sln` (quy tắc 8). Phần test tự động vẫn không có: đọc lại diff, đối chiếu quy tắc layer, và không báo "pass" khi chưa có bằng chứng thật (build thành công chỉ chứng minh code compile, chưa chứng minh app chạy đúng).
-- Không tự thêm project test hay package (quy tắc 6) chỉ vì skill TDD khuyến nghị; hỏi user trước.
-- `using-git-worktrees` / `finishing-a-development-branch`: chỉ dùng khi user yêu cầu. Không tự commit, push hay tạo PR.
-- Lưu ý khi sửa code: UI thread không gọi WMI, `schtasks` hay `Computer.Open()` trực tiếp (xem lịch sử tối ưu tốc độ mở tray).
+- The repo has **no test project**. The "build to verify" step of `verification-before-completion` is `dotnet build BHelper.sln` (rule 8). There are still no automated tests: reread the diff, check it against the layer rules, and do not report a "pass" without real evidence (a successful build only proves the code compiles, not that the app works).
+- Do not add a test project or package (rule 6) just because the TDD skill recommends it; ask the user first.
+- `using-git-worktrees` / `finishing-a-development-branch`: only when the user asks. Do not commit, push or open a PR on your own.
+- When editing code: the UI thread must not call WMI, `schtasks` or `Computer.Open()` directly (this is what made the tray slow to open in the past).
 
-## Phát hành bản mới
+## Releasing a new version
 
-Chỉ làm khi user yêu cầu (kể cả commit, push, tạo release).
+Only when the user asks (this includes commit, push and creating the release).
 
-1. Tăng `Version` trong `BHelper.csproj`. `UpdateChecker` so tag release mới nhất với version của exe, nên tag phải là `v<Version>`.
-2. Cập nhật `docs/UPGRADES.md`, và `README.md` nếu tính năng hoặc cách cài thay đổi.
-3. Commit rồi chạy `installer\build-installer.cmd` (cần Inno Setup 6). Kết quả trong `bin\Installer\`: `BHelper-Setup.exe` và `BHelper.exe` (portable).
-4. Tạo release kèm **cả hai** file, giữ nguyên tên. Sau đó đối chiếu SHA-256 trên GitHub với file local.
+1. Bump `Version` in `BHelper.csproj`. `UpdateChecker` compares the latest release tag with the exe version, so the tag must be `v<Version>`.
+2. Update `docs/UPGRADES.md`, and `README.md` if features or installation changed.
+3. Commit, then run `installer\build-installer.cmd` (needs Inno Setup 6). Output in `bin\Installer\`: `BHelper-Setup.exe` and `BHelper.exe` (portable).
+4. Create the release with **both** files, keeping their names. Then compare the SHA-256 on GitHub with the local files.
 
-Những chỗ dễ làm hỏng:
+Easy things to break:
 
-- Bản phát hành **không** kèm .NET runtime, nhờ vậy chỉ vài MB. Đừng chuyển sang self-contained (khoảng 158 MB).
-- Giữ `IncludeNativeLibrariesForSelfExtract=true` khi publish, thiếu nó thì các DLL native nằm ngoài exe và trình cài không đóng gói chúng.
-- Icon và ảnh phải nhúng vào exe, không đọc từ file bên cạnh (v1.2.0 từng mất icon vì lỗi này).
-- Không đổi `AppId` trong `installer/BHelper.iss`, đổi là Windows coi như một app khác.
-- Tác vụ `BHelper` (Run at startup) lưu đường dẫn exe: trình cài trỏ lại tác vụ có sẵn, trình gỡ xóa nó.
-- Khi nâng lên .NET bản lớn mới, sửa cùng lúc: `TargetFramework`, `build.cmd`, link tải và chỗ kiểm tra runtime trong `installer/BHelper.iss`, README.
-- Menu tray phải mở qua `TrayContextMenu.ShowAtCursor()`: nó gọi `SetForegroundWindow` trước, nếu không thì bấm ra ngoài menu không đóng.
+- The release does **not** bundle the .NET runtime, which keeps it to a few MB. Do not switch to self-contained (about 158 MB).
+- Keep `IncludeNativeLibrariesForSelfExtract=true` when publishing. Without it the native DLLs end up outside the exe and the installer does not package them.
+- Icons and images must be embedded in the exe, not read from files next to it (v1.2.0 once lost its icons this way).
+- Do not change `AppId` in `installer/BHelper.iss`; Windows would treat it as a different app.
+- The `BHelper` scheduled task (Run at startup) stores the exe path: the installer repoints an existing task, the uninstaller deletes it.
+- When moving to a new major .NET version, update together: `TargetFramework`, `build.cmd`, the runtime download link and check in `installer/BHelper.iss`, and the README.
+- The tray menu must be opened with `TrayContextMenu.ShowAtCursor()`: it calls `SetForegroundWindow` first, otherwise clicking outside the menu does not close it.
 
 ## Entry point
 
-- `Program.cs` — single instance (`Mutex`), `--debug` → `HardwareDebugger.DumpAll()`, còn lại → `TrayApp`.
-- UAC admin: `app.manifest` (`requireAdministrator`) — cần cho nhiệt độ CPU Intel (MSR).
+- `Program.cs`: single instance (`Mutex`), `--debug` → `HardwareDebugger.DumpAll()`, otherwise → `TrayApp`.
+- UAC admin: `app.manifest` (`requireAdministrator`), needed for Intel CPU temperature (MSR).
 
-## Cấu trúc tóm tắt
+## Structure at a glance
 
 ```
 Program.cs
@@ -82,21 +81,23 @@ App/
   Utils/      # Settings JSON, AutoStart, AdminHelper, HardwareDebugger
 Resources/
   gcc.ico
-installer/    # Inno Setup, build ra bin/Installer/
+installer/    # Inno Setup, builds into bin/Installer/
 ```
 
-## Module chưa gắn UI (đừng duplicate)
+## Existing modules (do not duplicate)
 
-- `RamMonitor`, `FanMonitor` — đã wire vào `TrayApp` và `SettingsForm`. Khi cần thêm metric: mở rộng `HardwareSnapshot`, không tạo monitor trùng.
+- `RamMonitor` and `FanMonitor` are already wired into `TrayApp` and `SettingsForm`. To add a metric, extend `HardwareSnapshot`; do not create a second monitor.
 
-## Tham chiếu nhanh trạng thái
+## Status at a glance
 
-| Khu vực | Trạng thái |
-|---------|------------|
-| CPU/GPU monitor + tray | Hoạt động |
-| SettingsForm (dashboard) | Hoạt động |
-| PowerMode.SetMode | WMI Bellator |
-| RamMonitor / FanMonitor | Đã wire vào Tray |
-| AutoStart trong UI | Task Scheduler `BHelper` |
+| Area | Status |
+|------|--------|
+| CPU/GPU monitor + tray | Working |
+| SettingsForm (dashboard) | Working |
+| PowerMode.SetMode | Bellator WMI |
+| RamMonitor / FanMonitor | Wired into the tray app |
+| AutoStart in the UI | Task Scheduler task `BHelper` |
 
-Khi không chắc đặt file ở đâu → mở [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) mục **Ma trận trách nhiệm** và **Checklist thêm tính năng**.
+[docs/archive/](docs/archive/) holds outdated planning notes (in Vietnamese). Do not follow them.
+
+If you are not sure where a file belongs, see **Responsibility matrix** and **Checklist for adding a feature** in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md).

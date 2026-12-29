@@ -1,3 +1,5 @@
+> **Archived.** Outdated planning notes kept for history (in Vietnamese). They do not match the current code; see [AGENTS.md](../../AGENTS.md) and [PROJECT_SPEC.md](../PROJECT_SPEC.md).
+
 # BHelper — Architecture Review Guide
 
 Tài liệu này dùng để agent AI review code trong project, kiểm tra xem cấu trúc và cách viết có đúng chuẩn không.

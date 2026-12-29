@@ -1,83 +1,84 @@
-# BHelper — Checklist nâng cấp tính năng hiện có
+# BHelper: feature upgrade checklist
 
-> Đánh dấu `[x]` khi xong. "Đã code" nghĩa là đã sửa code và build sạch (0 warning, 0 error). Chưa chạy thử trên máy thật.
-> Roadmap tổng thể: xem [ROADMAP.md](ROADMAP.md).
+> `[x]` means done. "Coded" means the code is written and builds cleanly (0 warnings, 0 errors). It has not been tried on a real machine.
+> Overall roadmap: see [ROADMAP.md](ROADMAP.md).
 
-## A. Hiển thị RAM kèm GB (đã code)
+## A. Show RAM in GB (coded)
 
-- [x] `HardwareSnapshot` nhận thêm `RamUsedGb`, `RamTotalGb`
-- [x] `SettingsForm` hiển thị dạng `58%  (9.3 / 16 GB)`, khi chưa có dữ liệu thì `--`
+- [x] `HardwareSnapshot` also carries `RamUsedGb` and `RamTotalGb`
+- [x] `SettingsForm` shows `58%  (9.3 / 16 GB)`, or `--` while there is no data
 
-## B. Đổi mode theo nguồn điện (đã code)
+## B. Switch mode by power source (coded)
 
-- [x] Khi mở app, áp dụng mode theo nguồn điện hiện tại, không hiện balloon
-- [x] Debounce 3 giây cho `SystemEvents.PowerModeChanged` để tránh đổi mode nhiều lần khi cắm sạc
-- [x] Balloon thông báo khi đổi mode tự động hoặc bằng phím tắt
-- [x] Hotkey đổi mode: thông báo mode mới sau khi đổi
+- [x] On startup, apply the mode for the current power source without a balloon
+- [x] 3-second debounce for `SystemEvents.PowerModeChanged`, so plugging in does not switch modes several times
+- [x] Balloon when the mode changes automatically or by hotkey
+- [x] Mode hotkey: announce the new mode after switching
 
-## C. Cấu hình ngay trong dashboard (đã code)
+## C. Settings in the dashboard (coded)
 
-- [x] Đã gỡ checkbox "Switch mode by power source" khỏi dashboard và menu tray. Tính năng đổi mode theo nguồn điện luôn bật
-- [x] Ghi nhớ mode theo nguồn: mode người dùng chọn khi cắm sạc được dùng lại lần sau khi cắm sạc, tương tự với pin. Mặc định Balanced (AC) và Silent (pin) khi chưa chọn. Không có UI riêng cho phần này
-- [x] Nút phím tắt: bấm rồi nhấn tổ hợp phím để đổi (cần ít nhất một modifier Ctrl/Alt/Shift, Esc để hủy)
-- [x] Phím tắt không đăng ký được thì khôi phục phím cũ và báo lỗi
-- [x] Đổi cấu hình trong dashboard được lưu vào `settings.json` ngay
+- [x] Removed the "Switch mode by power source" checkbox from the dashboard and tray menu. Switching by power source is always on
+- [x] Remember the mode per power source: the mode the user picks while plugged in is used again the next time it is plugged in, and the same for battery. Defaults are Balanced (AC) and Silent (battery) until the user picks. There is no separate UI for this
+- [x] Hotkey button: click it, then press a key combination to change it (needs at least one of Ctrl/Alt/Shift; Esc cancels)
+- [x] If a hotkey cannot be registered, restore the old one and show an error
+- [x] Dashboard changes are saved to `settings.json` immediately
 
-## C2. Phím Bellator (Fn+F10) qua WMI (đã code, đã test trên máy)
+## C2. Bellator key (Fn+F10) through WMI (coded, tested on the machine)
 
-- [x] `HidEventListener` nghe `HID_EVENT20` (`root\WMI`): `01-23-xx` = Fn+F10 → đổi mode theo vòng
-- [x] Event `01-0F-xx` (SystemPerMode) cập nhật menu/dashboard ngay, bỏ trùng 100 ms vì firmware gửi hai lần
-- [x] Ctrl+Alt+P giữ làm phím dự phòng, đổi được trong dashboard
-- [x] `EnableHidEventLog` chỉ bật log thô `hid_events.txt`, không ảnh hưởng Fn+F10
-- Ghi chú: Fn đơn lẻ gửi VK `0xFF`, đừng đăng ký `RegisterHotKey` với mã này
+- [x] `HidEventListener` listens to `HID_EVENT20` (`root\WMI`): `01-23-xx` = Fn+F10 → cycle modes
+- [x] The `01-0F-xx` event (SystemPerMode) updates the menu and dashboard immediately, with 100 ms de-duplication because the firmware sends it twice
+- [x] Ctrl+Alt+P stays as a fallback and can be changed in the dashboard
+- [x] `EnableHidEventLog` only turns on the raw log `hid_events.txt`; it does not affect Fn+F10
+- Note: Fn alone sends VK `0xFF`; do not call `RegisterHotKey` with that code
 
-## D. Pin và cập nhật (đã code, build sạch)
+## D. Battery and updates (coded, clean build)
 
-- [x] Hàng "Battery" trong dashboard: `99%  Plugged in  Health 98%  2 cycles`, ẩn khi máy không có pin. Ba trạng thái: Charging, Plugged in (cắm sạc, pin đầy nên không nạp), On battery. Rê chuột vào hàng này hiện tooltip giải thích
-- [x] Health và số chu kỳ đọc một lần qua IOCTL của driver pin (`BatteryInfoReader`), không dùng `root\WMI` vì `BatteryStaticData` báo "Generic failure" trên máy này. Đã kiểm tra: 57990 / 57000 mWh, 2 chu kỳ, 98%, khớp `powercfg /batteryreport`
-- [x] Kiểm tra cập nhật tự động tối đa mỗi 24 giờ, chờ 30 giây sau khi khởi động, báo bằng balloon, bấm vào balloon mở trang tải. Lần kiểm tra thất bại thì thử lại ở lần mở app sau
-- [x] URL `UpdateChecker` khớp `git remote` (`longvoquy/Bellator-helper`)
+- [x] "Battery" row in the dashboard: `99%  Plugged in  Health 98%  2 cycles`, hidden when the machine has no battery. Three states: Charging, Plugged in (connected and full, so not charging), On battery. Hovering over the row shows an explanation
+- [x] Health and cycle count are read once through the battery driver IOCTL (`BatteryInfoReader`), not `root\WMI`, because `BatteryStaticData` returns "Generic failure" on this machine. Checked: 57990 / 57000 mWh, 2 cycles, 98%, matching `powercfg /batteryreport`
+- [x] Automatic update check at most every 24 hours, 30 seconds after startup, announced with a balloon that opens the download page when clicked. A failed check is retried the next time the app starts
+- [x] The `UpdateChecker` URL matches `git remote` (`longvoquy/Bellator-helper`)
 
-## D2. Chỉnh giao diện (đã code, build sạch)
+## D2. UI adjustments (coded, clean build)
 
-- [x] Dòng Battery và RAM có dữ liệu ngay khi mở app: `PollingMonitorBase.UsesHardwareHost = false` cho monitor chỉ dùng WMI, nên không chờ LibreHardwareMonitor mở; chạy ở tác vụ riêng
-- [x] Hàng Battery xuất hiện muộn thì dashboard giữ mép dưới, không trượt ra ngoài màn hình
-- [x] Menu chuột phải tray dùng giao diện tối (`TrayMenuRenderer`): nền, viền, hover, dấu tick trắng, dòng thông tin xám sáng
-- [x] Bấm icon tray khi dashboard đang mở thì đóng lại (bỏ sự kiện double-click để không mở rồi đóng nhiều lần)
-- [x] Nút đóng dashboard nhuộm trắng (`ResourceImageHelper.LoadTinted`)
-- [x] Tooltip hàng Battery vẽ tối, rộng tối đa khoảng 240px
-- [x] Menu tray là tool window (`TrayContextMenu`) để không có nút Bellator trên taskbar khi mở menu. **Chưa kiểm chứng**: cần đo lại cửa sổ sau khi build
+- [x] The Battery and RAM rows have data as soon as the app opens: `PollingMonitorBase.UsesHardwareHost = false` for monitors that only use WMI, so they do not wait for LibreHardwareMonitor to open; they run in their own task
+- [x] When the Battery row appears late, the dashboard keeps its bottom edge and does not slide off the screen
+- [x] Dark tray context menu (`TrayMenuRenderer`): background, border, hover, white check mark, light gray info lines
+- [x] Clicking the tray icon while the dashboard is open closes it (the double-click event was removed so it does not open and close repeatedly)
+- [x] The dashboard close button is tinted white (`ResourceImageHelper.LoadTinted`)
+- [x] The Battery row tooltip is drawn dark, about 240 px wide at most
+- [x] The tray menu is a tool window (`TrayContextMenu`), so no Bellator button appears on the taskbar while it is open. **Not verified**: the window needs to be measured again after a build
 
-## D3. Giao diện kiểu Windows 11 (phát hành ở v1.2.0, build sạch, **mới thử một phần trên máy**)
+## D3. Windows 11 style UI (released in v1.2.0, clean build, **only partly tried on the machine**)
 
-- [x] Nền xám than, card bo góc, chữ phụ màu xám, màu nhấn theo mode (Silent tím, Balanced trắng, Beast vàng, Battle đỏ)
-- [x] Dashboard: card CPU và GPU (nhiệt độ đổi màu theo mức nóng), RAM và Battery có thanh phần trăm, card cài đặt gồm Fan, Mode key, Run at startup
-- [x] `FanForm` dùng cùng bộ control; nút Apply là nút chính
-- [x] Đổi mode từ dashboard và menu tray chạy nền, theo đúng thứ tự bấm; bật/tắt Run at startup cũng chạy nền và bỏ qua cú bấm trong lúc chờ
-- [x] Cấu hình giới hạn quạt chỉ lưu khi lệnh WMI thành công; nếu lỗi thì gửi lại trạng thái đã lưu. Kết quả hiện ngay trong `FanForm`, không còn balloon (trừ khi lỗi mà cửa sổ đã đóng)
-- [x] Góc cửa sổ do DWM vẽ trên Windows 11; Windows 10 dùng `Region`
-- [ ] Cần xem trên máy: đổi mode, đổi phím tắt, kéo cửa sổ, chuyển giữa hai màn hình khác DPI, Windows 10
+- [x] Charcoal background, rounded cards, gray secondary text, accent color per mode (Silent purple, Balanced white, Beast yellow, Battle red)
+- [x] Dashboard: CPU and GPU cards (temperature changes color as it gets hotter), percentage bars for RAM and Battery, a settings card with Fan, Mode key and Run at startup
+- [x] `FanForm` uses the same controls; Apply is the primary button
+- [x] Mode changes from the dashboard and tray menu run in the background, in click order; toggling Run at startup also runs in the background and ignores clicks while waiting
+- [x] Fan limits are saved only when the WMI command succeeds; on failure the saved state is sent again. The result is shown in `FanForm` itself instead of a balloon (except when it fails after the window was closed)
+- [x] Window corners are drawn by DWM on Windows 11; Windows 10 uses `Region`
+- [ ] To check on a machine: changing modes, changing the hotkey, dragging the window, moving between two screens with different DPI, Windows 10
 
-## D4. .NET 10 và trình cài (v1.3.0)
+## D4. .NET 10 and the installer (v1.3.0)
 
-- [x] Target `net10.0-windows`, bản phát hành không kèm runtime (cần .NET 10 Desktop Runtime)
-- [x] Trình cài Inno Setup (`installer/`): cài vào Program Files, tải runtime nếu thiếu, trỏ lại tác vụ Run at startup, gỡ được trong Settings > Apps
-- [x] Menu tray chỉ còn 4 mode, Open dashboard, Check for updates, Exit
-- [x] Menu tray lấy focus trước khi mở, bấm ra ngoài hoặc Esc thì đóng
-- [x] Đã thử trên máy: cài khi chưa có .NET 10 (tự tải và cài runtime), gỡ cài đặt
-- [ ] Chưa xem trên máy: hai màn "Downloading" / "Installing" runtime sau khi tách
+- [x] Targets `net10.0-windows`; the release does not bundle the runtime (needs the .NET 10 Desktop Runtime)
+- [x] Inno Setup installer (`installer/`): installs to Program Files, downloads the runtime if missing, repoints the Run at startup task, can be removed in Settings > Apps
+- [x] The tray menu now has only the 4 modes, Open dashboard, Check for updates and Exit
+- [x] The tray menu takes focus before opening, so clicking outside or pressing Esc closes it
+- [x] Tried on the machine: installing without .NET 10 (downloads and installs the runtime), uninstalling
+- [ ] Not seen on a machine: the "Downloading" / "Installing" runtime screens since they were split
 
-## E1. Điều khiển quạt: phần nền (đã code, build sạch, **chưa test trên máy**)
+## E1. Fan control: groundwork (coded, clean build, **not tested on the machine**)
 
-- [x] `FanControl` (Power) + `BellatorWmiClient`: method WMI 20 `MaxFanSpeedSwitch` `[loại quạt, bật/tắt]` và 21 `MaxFanSpeed` `[loại quạt, giá trị]`. Giá trị là trần RPM tính theo trăm vòng/phút (24 = 2400 RPM), 0 = quạt CPU/GPU, 1 = quạt hệ thống
-- [x] Khoảng giá trị theo mode lấy từ bảng của hãng (Intel/AMD): Silent = Work, Balanced = Playing, Beast = Fastest, Battle = Fullspeed. Giá trị luôn bị kẹp trong khoảng này
-- [x] Mặc định tắt (firmware tự lo): app không gửi lệnh quạt nào cho đến khi người dùng bật "Limit max fan speed"
-- [x] Cấu hình lưu theo mode trong `settings.json` (`FanLimitEnabled`, `FanCpuGpuLimits`, `FanSysLimits`), áp dụng lại khi mở app và khi đổi mode (giống hãng)
-- [x] Giá trị trần mặc định là đầu trên của khoảng (ít giới hạn nhất, giống hiển thị của app hãng). Khoảng cho phép hiện dưới hai đầu thanh trượt, dòng "Running: N RPM" là tốc độ quạt thật, ghi chú giải thích trần chỉ có tác dụng khi quạt muốn chạy nhanh hơn
-- [x] UI: hàng "Fan" trong dashboard (`Auto >` / `Limited >`), bấm mở cửa sổ riêng `FanForm` có 2 thanh trượt tối (`DarkSlider`), số RPM trực tiếp, nút Apply và Reset to auto
-- [ ] Cần test trên máy: lệnh có đổi RPM thật không, quạt có phản hồi khi cap thấp, firmware có tự reset cap khi đổi mode không
-- [ ] Chưa có: đọc lại trạng thái cap từ firmware (hãng không có lệnh Get cho hai method này)
+- [x] `FanControl` (Power) + `BellatorWmiClient`: WMI methods 20 `MaxFanSpeedSwitch` `[fan type, on/off]` and 21 `MaxFanSpeed` `[fan type, value]`. The value is an RPM cap in hundreds (24 = 2400 RPM); 0 = CPU/GPU fan, 1 = system fan
+- [x] The value range per mode comes from the vendor table (Intel/AMD): Silent = Work, Balanced = Playing, Beast = Fastest, Battle = Fullspeed. Values are always clamped to this range
+- [x] Off by default (the firmware decides): the app sends no fan command until the user turns on "Limit max fan speed"
+- [x] Saved per mode in `settings.json` (`FanLimitEnabled`, `FanCpuGpuLimits`, `FanSysLimits`), applied again on startup and on mode change (as the vendor app does)
+- [x] The default cap is the top of the range (least restrictive, same as the vendor app shows). The allowed range is shown under the ends of the slider, the "Running: N RPM" line is the real fan speed, and a note explains that the cap only matters when the fan wants to run faster
+- [x] UI: a "Fan" row in the dashboard (`Auto >` / `Limited >`) opens the separate `FanForm` window with 2 dark sliders (`DarkSlider`), live RPM, and the Apply and Reset to auto buttons
+- [ ] To test on the machine: does the command really change the RPM, does the fan respond to a low cap, does the firmware reset the cap on mode change
+- [ ] Missing: reading the cap back from the firmware (the vendor has no Get command for these two methods)
 
-## E. Có thể làm tiếp (source hãng đã có sẵn method)
+## E. Possible next steps (the vendor source already has the methods)
+
 - [ ] GPU mode (hybrid / discrete): `GPUMode`
-- [ ] Fn Lock, khóa touchpad: `FnLock`, `TPLock`
+- [ ] Fn Lock and touchpad lock: `FnLock`, `TPLock`
