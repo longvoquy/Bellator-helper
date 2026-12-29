@@ -40,5 +40,5 @@
 
 ## Not done (the vendor source already has the WMI methods, see `UPGRADES.md` section E)
 
-- [~] **10. Fan control** (max fan): groundwork and UI are coded, not tested on the machine. See `UPGRADES.md` section E1
+- [~] **10. Fan control** (max fan): caps work in Silent mode on an Intel N176B; Balanced, Beast and AMD are untested. See `UPGRADES.md` section E1
 - [ ] **11. GPU mode switching** (hybrid / discrete): `GPUMode` method
