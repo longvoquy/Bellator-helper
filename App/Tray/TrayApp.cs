@@ -97,6 +97,12 @@ public sealed class TrayApp : ApplicationContext
         _ramMonitor.Updated += OnMonitorUpdated;
         _batteryMonitor.Updated += OnMonitorUpdated;
 
+        if (AppBranding.IsDevBuild)
+        {
+            FanDebugLog.Start(Settings.DataDirectory);
+            _fanMonitor.Updated += (_, _) => WriteFanDebugLog();
+        }
+
         Application.ApplicationExit += (_, _) => DisposeTray();
 
         // Battery and RAM only use WMI, so start them on their own and have data as soon as possible.
@@ -488,6 +494,16 @@ public sealed class TrayApp : ApplicationContext
 
         var (enabled, cpu, sys) = GetFanSettings(mode);
         Task.Run(() => FanControl.TryApply(mode, enabled, cpu, sys));
+    }
+
+    // Dev builds only: the log shows whether a fan cap really holds the fans down.
+    private void WriteFanDebugLog()
+    {
+        var mode = PowerMode.Current;
+        var (enabled, cpuGpu, sys) = GetFanSettings(mode);
+        FanDebugLog.Write(
+            mode, enabled ? FanControl.ToRpm(cpuGpu) : 0, enabled ? FanControl.ToRpm(sys) : 0,
+            _fanMonitor.CpuRpm, _fanMonitor.GpuRpm, _fanMonitor.SysRpm, _cpuMonitor.Temp, _gpuMonitor.Temperature);
     }
 
     private void BindFanForm(FanForm form, PowerModeKind mode)

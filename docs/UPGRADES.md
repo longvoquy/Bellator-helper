@@ -79,6 +79,7 @@
 - [x] CPU temperature is read from `CPU Package` (`Core Max` only when there is no package sensor), sampled every second and shown as a 5-second average
 - [x] Compared with MSI Afterburner over 348 seconds of gaming on an Intel N176B: mean 71.6 °C vs 71.8 °C, GPU 61.7 °C vs 61.3 °C. Measured with a Debug build; idle readings and the extra CPU or battery cost of sampling every second were not measured
 - [x] Debug builds only: `DEV` label, a pin button that keeps the dashboard on top, the latest single CPU reading, and "Run at startup" locked. `dev.cmd` switches between the installed app and the Debug build
+- [x] Debug builds only: fan speeds, fan caps and temperatures are logged to `%APPDATA%\BHelper\logs\fans_<start time>.csv`, to check the fan limit (section E1) on the machine
 
 ## E1. Fan control: groundwork (coded, clean build, **not tested on the machine**)
 

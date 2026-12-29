@@ -109,7 +109,7 @@ dotnet run -- --debug             # write a hardware report (run as Administrato
 
 The hardware report is saved to `bin\Debug\net10.0-windows\logs\hardware_dump.txt`.
 
-To try a change while the app is installed, double-click `dev.cmd`. It stops the running app, builds and starts the Debug build, and reopens the installed app after you exit. A Debug build shows `DEV` next to the version, adds a pin button that keeps the dashboard on top (handy for comparing readings with another monitoring tool), and locks "Run at startup".
+To try a change while the app is installed, double-click `dev.cmd`. It stops the running app, builds and starts the Debug build, and reopens the installed app after you exit. A Debug build shows `DEV` next to the version, adds a pin button that keeps the dashboard on top (handy for comparing readings with another monitoring tool), and locks "Run at startup". It also logs fan speeds, fan caps and temperatures to `%APPDATA%\BHelper\logs\fans_<start time>.csv`.
 
 <details>
 <summary><b>Project layout</b></summary>
