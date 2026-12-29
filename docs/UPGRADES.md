@@ -81,6 +81,7 @@
 - [x] Debug builds only: `DEV` label, a pin button that keeps the dashboard on top, the latest single CPU reading, and "Run at startup" locked. `dev.cmd` switches between the installed app and the Debug build
 - [x] Debug builds only: fan speeds, fan caps and temperatures are logged to `%APPDATA%\BHelper\logs\fans_<start time>.csv`, to check the fan limit (section E1) on the machine
 - [x] Fan window: the button is now **Turn off limit** (it was "Reset to auto"), and each slider reads `Auto` while the limit is off
+- [x] Fan window: **Apply** is on only when there is a change to send, **Turn off limit** only while a limit is in effect
 
 ## E1. Fan control (coded, **tested on an Intel N176B in Silent mode**)
 

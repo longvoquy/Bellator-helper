@@ -25,6 +25,8 @@ internal sealed class FanForm : Form
 
     private PowerModeKind _mode = PowerModeKind.Balanced;
     private bool _binding;
+    private bool _busy; // A command is running.
+    private FanApplyRequest _applied = new(false, 0, 0); // What is in effect now.
 
     public sealed record FanApplyRequest(bool Enabled, int CpuGpuValue, int SysValue);
 
@@ -143,8 +145,16 @@ internal sealed class FanForm : Form
                 UpdateEnabledState();
         };
 
-        _cpuGpu.Slider.ValueChanged += (_, _) => _cpuGpu.RefreshValueText(_mode, FanKind.CpuGpu);
-        _sys.Slider.ValueChanged += (_, _) => _sys.RefreshValueText(_mode, FanKind.Sys);
+        _cpuGpu.Slider.ValueChanged += (_, _) =>
+        {
+            _cpuGpu.RefreshValueText(_mode, FanKind.CpuGpu);
+            UpdateButtons();
+        };
+        _sys.Slider.ValueChanged += (_, _) =>
+        {
+            _sys.RefreshValueText(_mode, FanKind.Sys);
+            UpdateButtons();
+        };
 
         _applyButton.Click += (_, _) => RequestApply(_limitCheck.Checked);
 
@@ -158,16 +168,16 @@ internal sealed class FanForm : Form
     // The buttons stay off until ShowApplyResult, so commands cannot overlap.
     private void RequestApply(bool enabled)
     {
-        _applyButton.Enabled = false;
-        _autoButton.Enabled = false;
+        _busy = true;
+        UpdateButtons();
         SetStatus("Applying...", TrayTheme.TextMuted);
         ApplyRequested?.Invoke(this, new FanApplyRequest(enabled, _cpuGpu.Slider.Value, _sys.Slider.Value));
     }
 
     public void ShowApplyResult(string message, bool ok)
     {
-        _applyButton.Enabled = true;
-        _autoButton.Enabled = true;
+        _busy = false;
+        UpdateButtons();
         SetStatus(message, ok ? TrayTheme.Success : TrayTheme.Danger);
     }
 
@@ -190,6 +200,7 @@ internal sealed class FanForm : Form
         _sys.Slider.SetRange(sysRange.Min, sysRange.Max, sysValue);
 
         _limitCheck.Checked = enabled;
+        _applied = new FanApplyRequest(enabled, _cpuGpu.Slider.Value, _sys.Slider.Value);
         UpdateEnabledState();
         SetStatus(string.Empty, TrayTheme.TextMuted);
         _binding = false;
@@ -215,6 +226,16 @@ internal sealed class FanForm : Form
         _sys.Slider.Enabled = _limitCheck.Checked;
         _cpuGpu.RefreshValueText(_mode, FanKind.CpuGpu);
         _sys.RefreshValueText(_mode, FanKind.Sys);
+        UpdateButtons();
+    }
+
+    // A button is on only when pressing it would change something.
+    private void UpdateButtons()
+    {
+        var pending = new FanApplyRequest(_limitCheck.Checked, _cpuGpu.Slider.Value, _sys.Slider.Value);
+        var changed = pending.Enabled ? pending != _applied : _applied.Enabled;
+        _applyButton.Enabled = !_busy && changed;
+        _autoButton.Enabled = !_busy && _applied.Enabled;
     }
 
     // One fan: title with the chosen cap, a slider, then the allowed range and the live RPM.

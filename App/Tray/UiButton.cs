@@ -199,7 +199,7 @@ internal sealed class ActionButton : UiButton
         var fill = accent ?? TrayTheme.Surface;
         if (Pressed)
             fill = TrayTheme.Blend(fill, TrayTheme.Background, 0.25f);
-        else if (Hovered)
+        else if (Hovered && Enabled)
             fill = accent is null ? TrayTheme.SurfaceHover : TrayTheme.Blend(fill, TrayTheme.Background, 0.12f);
 
         UiDraw.FillRounded(graphics, PaintBounds, S(6), fill);

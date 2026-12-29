@@ -609,11 +609,10 @@ public sealed class TrayApp : ApplicationContext
                     if (PowerMode.Current != mode)
                         ReapplyFanLimit(PowerMode.Current);
                 }
-                else if (_fanForm is not null)
-                {
-                    // Show the state that is really in effect.
+
+                // Show the state that is really in effect.
+                if (_fanForm is not null)
                     BindFanForm(_fanForm, PowerMode.Current);
-                }
 
                 var message = !ok ? "Could not change the fan limit."
                     : request.Enabled ? "Fan limit applied." : "Limit off. Fans are automatic.";
