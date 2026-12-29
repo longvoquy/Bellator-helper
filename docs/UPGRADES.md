@@ -73,6 +73,13 @@
 - [x] [TESTING_AMD.md](TESTING_AMD.md): how owners of an AMD model try the app and report the result
 - [ ] Nobody has tried the app on an AMD laptop yet
 
+## D6. Steadier CPU temperature and dev tools (v1.3.2)
+
+- [x] The dashboard header shows the app version
+- [x] CPU temperature is read from `CPU Package` (`Core Max` only when there is no package sensor), sampled every second and shown as a 5-second average
+- [x] Compared with MSI Afterburner over 348 seconds of gaming on an Intel N176B: mean 71.6 °C vs 71.8 °C, GPU 61.7 °C vs 61.3 °C. Measured with a Debug build; idle readings and the extra CPU or battery cost of sampling every second were not measured
+- [x] Debug builds only: `DEV` label, a pin button that keeps the dashboard on top, the latest single CPU reading, and "Run at startup" locked. `dev.cmd` switches between the installed app and the Debug build
+
 ## E1. Fan control: groundwork (coded, clean build, **not tested on the machine**)
 
 - [x] `FanControl` (Power) + `BellatorWmiClient`: WMI methods 20 `MaxFanSpeedSwitch` `[fan type, on/off]` and 21 `MaxFanSpeed` `[fan type, value]`. The value is an RPM cap in hundreds (24 = 2400 RPM); 0 = CPU/GPU fan, 1 = system fan

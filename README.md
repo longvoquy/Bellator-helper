@@ -22,7 +22,7 @@
 
 - **Four performance modes**: Silent, Balanced, Beast and Battle, from the dashboard, the tray menu or the keyboard.
 - **Remembers a mode per power source**: one for the charger, one for battery, switched automatically.
-- **Live temperatures and fan speed** for CPU and GPU, with colors that change as they get hotter.
+- **Live temperatures and fan speed** for CPU and GPU, with colors that change as they get hotter. The CPU temperature is a 5-second average, so it stays readable instead of jumping around.
 - **Fan limit**: cap the maximum fan speed per mode, within the manufacturer's own range.
 - **RAM and battery**: usage, charge, battery health and cycle count.
 - **Mode key**: `Fn+F10`, or a shortcut you choose (default `Ctrl+Alt+P`).
@@ -108,6 +108,8 @@ dotnet run -- --debug             # write a hardware report (run as Administrato
 ```
 
 The hardware report is saved to `bin\Debug\net10.0-windows\logs\hardware_dump.txt`.
+
+To try a change while the app is installed, double-click `dev.cmd`. It stops the running app, builds and starts the Debug build, and reopens the installed app after you exit. A Debug build shows `DEV` next to the version, adds a pin button that keeps the dashboard on top (handy for comparing readings with another monitoring tool), and locks "Run at startup".
 
 <details>
 <summary><b>Project layout</b></summary>

@@ -91,7 +91,7 @@ BHelper/
 
 ### Polling data flow
 
-1. `TrayApp` creates `CpuMonitor` and `GpuMonitor` with `Settings.UpdateIntervalMs`.
+1. `TrayApp` creates `CpuMonitor` and `GpuMonitor`. `GpuMonitor` polls every `Settings.UpdateIntervalMs`; `CpuMonitor` samples every second and reports the average of the last 5 temperature readings.
 2. Monitor `Start()` → `HardwareMonitorHost.Acquire()` → timer → `UpdateAll()` → `Refresh()` → `Updated` event.
 3. `TrayApp` subscribes to `Updated` → marshals to the UI thread → updates the menu, icon and `SettingsForm` through `HardwareSnapshot`.
 

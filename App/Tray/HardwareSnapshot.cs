@@ -2,6 +2,7 @@ namespace BHelper.App.Tray;
 
 internal readonly record struct HardwareSnapshot(
     float CpuTemp,
+    float CpuTempNow,
     float GpuTemp,
     int CpuFanRpm,
     int GpuFanRpm,

@@ -6,16 +6,23 @@ namespace BHelper.App.Hardware;
 
 public sealed class CpuMonitor : PollingMonitorBase
 {
+    // CPU temperature jumps several degrees within a second under load, so Temp is the average
+    // of the last TempSampleCount readings, taken SampleIntervalMs apart.
+    private const int SampleIntervalMs = 1000;
+    private const int TempSampleCount = 5;
+
     private readonly object _sync = new();
+    private readonly Queue<float> _tempSamples = new();
     private PerformanceCounter? _usageCounter;
 
-    public CpuMonitor(int intervalMs = 2000)
-        : base(intervalMs)
+    public CpuMonitor()
+        : base(SampleIntervalMs)
     {
     }
 
     public float Usage { get; private set; }
     public float Temp { get; private set; }
+    public float CurrentTemp { get; private set; }
     public float FreqGhz { get; private set; }
 
     public new void Start()
@@ -46,8 +53,24 @@ public sealed class CpuMonitor : PollingMonitorBase
         lock (_sync)
         {
             Usage = usage;
-            Temp = temp;
+            AddTempSample(temp);
         }
+    }
+
+    // A failed reading (0) drops the history, so an old average is never shown as current.
+    private void AddTempSample(float temp)
+    {
+        CurrentTemp = temp;
+
+        if (temp <= 0f)
+            _tempSamples.Clear();
+        else
+            _tempSamples.Enqueue(temp);
+
+        while (_tempSamples.Count > TempSampleCount)
+            _tempSamples.Dequeue();
+
+        Temp = _tempSamples.Count > 0 ? _tempSamples.Average() : 0f;
     }
 
     private static float ReadCpuTemperature()

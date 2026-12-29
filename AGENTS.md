@@ -62,7 +62,7 @@ Easy things to break:
 - Icons and images must be embedded in the exe, not read from files next to it (v1.2.0 once lost its icons this way).
 - Do not change `AppId` in `installer/BHelper.iss`; Windows would treat it as a different app.
 - The `BHelper` scheduled task (Run at startup) stores the exe path: the installer repoints an existing task, the uninstaller deletes it.
-- When moving to a new major .NET version, update together: `TargetFramework`, `build.cmd`, the runtime download link and check in `installer/BHelper.iss`, and the README.
+- When moving to a new major .NET version, update together: `TargetFramework`, `build.cmd`, `dev.cmd`, the runtime download link and check in `installer/BHelper.iss`, and the README.
 - The tray menu must be opened with `TrayContextMenu.ShowAtCursor()`: it calls `SetForegroundWindow` first, otherwise clicking outside the menu does not close it.
 
 ## Entry point

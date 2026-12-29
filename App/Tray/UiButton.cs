@@ -133,6 +133,50 @@ internal sealed class CloseButton : UiButton
     }
 }
 
+// Pushpin toggle, dev builds only. Filled while the dashboard is kept on top.
+internal sealed class PinButton : UiButton
+{
+    private bool _pinned;
+
+    public PinButton()
+    {
+        TabStop = false;
+        AccessibleName = "Keep on top";
+    }
+
+    public bool Pinned
+    {
+        get => _pinned;
+        set
+        {
+            if (_pinned == value) return;
+            _pinned = value;
+            Invalidate();
+        }
+    }
+
+    protected override void PaintButton(Graphics graphics)
+    {
+        if (_pinned)
+            UiDraw.FillRounded(graphics, PaintBounds, S(6), TrayTheme.Text);
+        else if (Hovered)
+            UiDraw.FillRounded(graphics, PaintBounds, S(6), Pressed ? TrayTheme.Surface : TrayTheme.SurfaceHover);
+
+        var color = _pinned ? TrayTheme.Background : TrayTheme.Text;
+        var d = DeviceDpi / 96f;
+        using var pen = new Pen(color, 1.4f * d) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var brush = new SolidBrush(color);
+        var cx = (Width - 1) / 2f;
+        var cy = (Height - 1) / 2f;
+
+        // Cap, body, collar and needle.
+        graphics.DrawLine(pen, cx - 4 * d, cy - 7 * d, cx + 4 * d, cy - 7 * d);
+        graphics.FillRectangle(brush, cx - 2.5f * d, cy - 7 * d, 5 * d, 7 * d);
+        graphics.DrawLine(pen, cx - 5 * d, cy + d, cx + 5 * d, cy + d);
+        graphics.DrawLine(pen, cx, cy + d, cx, cy + 8 * d);
+    }
+}
+
 // Standard push button. With an accent it is the primary action, without one it is secondary.
 internal sealed class ActionButton : UiButton
 {

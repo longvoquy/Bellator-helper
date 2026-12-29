@@ -18,7 +18,9 @@ public sealed class SettingsForm : Form
     private const int ScreenMargin = 12;
 
     private readonly Label titleLabel = new();
+    private readonly Label versionLabel = new() { ForeColor = TrayTheme.TextMuted };
     private readonly CloseButton closeButton = new();
+    private readonly PinButton? pinButton = AppBranding.IsDevBuild ? new() : null;
     private readonly TempCard cpuCard = new("CPU");
     private readonly TempCard gpuCard = new("GPU");
     private readonly UsageCard ramCard = new("RAM");
@@ -59,12 +61,16 @@ public sealed class SettingsForm : Form
 
         titleLabel.Text = AppBranding.ShortName;
         titleLabel.TextAlign = ContentAlignment.MiddleLeft;
+        versionLabel.Text = $"v{UpdateChecker.CurrentVersion}";
+        versionLabel.TextAlign = ContentAlignment.MiddleLeft;
+        if (pinButton is not null)
+            SetUpDevControls(pinButton);
 
         BuildModeButtons();
         settingsCard.Controls.AddRange([fanRow, hotkeyRow, startupCheckBox]);
         batteryCard.Panel.Visible = false;
         Controls.AddRange(
-            [cpuCard.Panel, gpuCard.Panel, ramCard.Panel, batteryCard.Panel, settingsCard, titleLabel, closeButton]);
+            [cpuCard.Panel, gpuCard.Panel, ramCard.Panel, batteryCard.Panel, settingsCard, titleLabel, versionLabel, closeButton]);
 
         LayoutControls();
         ResumeLayout(false);
@@ -102,15 +108,34 @@ public sealed class SettingsForm : Form
         Activate();
         Focus();
         TopMost = true;
-        TopMost = false;
+        TopMost = pinButton?.Pinned == true;
     }
 
     public void HideAll() => Hide();
 
+    // Dev builds only. "Run at startup" stores the exe path, so a dev build must not change it.
+    private void SetUpDevControls(PinButton pin)
+    {
+        versionLabel.Text += " DEV";
+        pin.Click += (_, _) =>
+        {
+            pin.Pinned = !pin.Pinned;
+            TopMost = pin.Pinned;
+        };
+        _toolTip.SetToolTip(pin, "Keep on top");
+        Controls.Add(pin);
+        startupCheckBox.Text = "Run at startup (locked in dev build)";
+        startupCheckBox.Enabled = false;
+    }
+
     internal void ApplySnapshot(HardwareSnapshot snapshot, PowerModeKind mode)
     {
         var needsAdmin = snapshot.CpuTemp <= 0f && !AdminHelper.IsRunningAsAdministrator();
-        cpuCard.Update(snapshot.CpuTemp, needsAdmin ? "Run as admin" : $"Fan {snapshot.CpuFanRpm} RPM");
+        var cpuDetail = needsAdmin ? "Run as admin" : $"Fan {snapshot.CpuFanRpm} RPM";
+        // Dev builds also show the latest single reading, to compare the average with other tools.
+        if (AppBranding.IsDevBuild && snapshot.CpuTempNow > 0f)
+            cpuDetail += $"  \u00B7  now {snapshot.CpuTempNow:0}°";
+        cpuCard.Update(snapshot.CpuTemp, cpuDetail);
         gpuCard.Update(snapshot.GpuTemp, $"Fan {snapshot.GpuFanRpm} RPM");
         ramCard.Update(FormatRam(snapshot), snapshot.RamUsagePercent);
         batteryCard.Update(FormatBattery(snapshot), snapshot.BatteryPercent);
@@ -186,8 +211,12 @@ public sealed class SettingsForm : Form
         var closeSize = S(32);
 
         titleLabel.Font = TrayTheme.UiFont(this, 16, semibold: true);
-        titleLabel.SetBounds(left, 0, width - closeSize, S(HeaderH));
+        titleLabel.SetBounds(left, 0, TextRenderer.MeasureText(titleLabel.Text, titleLabel.Font).Width, S(HeaderH));
+        versionLabel.Font = TrayTheme.UiFont(this, 12);
         closeButton.SetBounds(left + width - closeSize + S(6), (S(HeaderH) - closeSize) / 2, closeSize, closeSize);
+        pinButton?.SetBounds(closeButton.Left - closeSize, closeButton.Top, closeSize, closeSize);
+        var headerButtonsLeft = pinButton?.Left ?? closeButton.Left;
+        versionLabel.SetBounds(titleLabel.Right, S(2), headerButtonsLeft - titleLabel.Right, S(HeaderH) - S(2));
 
         var top = S(HeaderH);
         var modeWidth = (width - gap * (_modeButtons.Count - 1)) / _modeButtons.Count;
@@ -264,7 +293,7 @@ public sealed class SettingsForm : Form
         closeButton.Click += (_, _) => HideAll();
         fanRow.Click += (_, _) => FanControlRequested?.Invoke(this, EventArgs.Empty);
         hotkeyRow.Click += (_, _) => BeginHotkeyCapture();
-        WindowChrome.EnableDrag(this, this, titleLabel);
+        WindowChrome.EnableDrag(this, this, titleLabel, versionLabel);
 
         _toolTip.OwnerDraw = true;
         _toolTip.Popup += OnToolTipPopup;

@@ -45,7 +45,7 @@ public sealed class TrayApp : ApplicationContext
         if (_settings.EnablePowerDebugLog)
             PowerDebugLog.Enable(Settings.DataDirectory);
 
-        _cpuMonitor = new CpuMonitor(interval);
+        _cpuMonitor = new CpuMonitor();
         _gpuMonitor = new GpuMonitor(interval);
         _fanMonitor = new FanMonitor(interval);
         _ramMonitor = new RamMonitor(interval);
@@ -613,7 +613,7 @@ public sealed class TrayApp : ApplicationContext
     }
 
     private HardwareSnapshot CreateSnapshot() =>
-        new(_cpuMonitor.Temp, _gpuMonitor.Temperature, _fanMonitor.CpuRpm, _fanMonitor.GpuRpm, _fanMonitor.SysRpm,
+        new(_cpuMonitor.Temp, _cpuMonitor.CurrentTemp, _gpuMonitor.Temperature, _fanMonitor.CpuRpm, _fanMonitor.GpuRpm, _fanMonitor.SysRpm,
             _ramMonitor.UsagePercent, _ramMonitor.UsedGb, _ramMonitor.TotalGb,
             _batteryMonitor.HasBattery, _batteryMonitor.ChargePercent, _batteryMonitor.OnAcPower,
             _batteryMonitor.IsCharging, _batteryMonitor.HealthPercent, _batteryMonitor.CycleCount);

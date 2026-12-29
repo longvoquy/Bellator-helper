@@ -128,10 +128,9 @@ internal static class SensorReader
         return best;
     }
 
+    // "Core Max" is a core reading, not a package one: it is only used when there is no package sensor.
     private static bool IsPackageTempName(string name) =>
-        name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("Core Max", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("CPU Package", StringComparison.OrdinalIgnoreCase);
+        name.Contains("Package", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsCoreTempName(string name) =>
         name.Contains("Core", StringComparison.OrdinalIgnoreCase);
